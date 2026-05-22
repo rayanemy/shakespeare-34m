@@ -29,6 +29,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def parse_args() -> argparse.Namespace:
+    """Reads the CLI inputs that define which training run to execute."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, help="Path to a YAML config file.")
     parser.add_argument(
@@ -58,6 +59,7 @@ def configure_logging() -> None:
 
 
 def set_seed(seed: int) -> None:
+    """Seed the random generators so that runs are reproducible."""
     random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -65,6 +67,7 @@ def set_seed(seed: int) -> None:
 
 
 def detect_device() -> torch.device:
+    """Best available compute device for the current machine."""
     if torch.cuda.is_available():
         return torch.device("cuda")
     if torch.backends.mps.is_available():
@@ -82,12 +85,7 @@ def read_corpus(path: str | Path) -> str:
 
 
 def load_checkpoint_file(path: str | Path, device: torch.device | str = "cpu"):
-    """Load an application checkpoint across PyTorch versions.
-
-    Newer PyTorch releases default ``torch.load`` to ``weights_only=True``.
-    Our checkpoints intentionally include tokenizer/config metadata too, so we
-    opt out explicitly when the runtime supports it.
-    """
+    """Load a full checkpoint, including the metadata needed to resume or evaluate."""
     try:
         return torch.load(path, map_location=device, weights_only=False)
     except TypeError:  # pragma: no cover - older PyTorch versions
@@ -100,6 +98,7 @@ def split_corpus(
     val_fraction: float = 0.1,
     test_fraction: float = 0.1,
 ) -> tuple[str, str, str]:
+    """Split the corpus into train, validation, and test text slices."""
     if val_fraction < 0 or test_fraction < 0 or val_fraction + test_fraction >= 1:
         raise ValueError("Validation and test fractions must be non-negative and sum to less than 1.")
 
@@ -115,6 +114,7 @@ def split_corpus(
 
 
 def build_tokenizer(tokenizer_name: str, train_text: str, data_config: dict[str, Any]):
+    """Create and fit the tokenizer that will turn text into model tokens."""
     tokenizer_name = tokenizer_name.lower()
     if tokenizer_name == "char":
         tokenizer = CharTokenizer()
@@ -136,6 +136,7 @@ def create_batcher(
     pad_token_id: int,
     shuffle: bool,
 ) -> SequenceBatcher:
+    """Wrap token ids in a batcher that yields training or evaluation sequences."""
     return SequenceBatcher(
         tokens=tokens,
         seq_len=seq_len,
@@ -152,7 +153,7 @@ def get_lr(
     max_lr: float,
     min_lr: float,
 ) -> float:
-    """Cosine annealing with linear warmup."""
+    """Here we compute the learning rate schedule for the current optimizer step."""
     if max_steps <= 0:
         return min_lr
     if warmup_steps > 0 and step < warmup_steps:
@@ -170,6 +171,7 @@ def evaluate_model(
     batcher: SequenceBatcher,
     device: torch.device,
 ) -> tuple[float, float]:
+    """Run one full evaluation pass and summarize it as loss and perplexity."""
     model.eval()
     losses: list[float] = []
     for batch in batcher:
@@ -196,6 +198,7 @@ def save_checkpoint(
     data_config: dict[str, Any],
     metadata: dict[str, Any],
 ) -> None:
+    """Saves the model together with the state needed to reproduce the run."""
     payload = {
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
@@ -210,6 +213,7 @@ def save_checkpoint(
 
 
 def main() -> None:
+    """Coordinates the full training loop from config loading to final evaluation."""
     args = parse_args()
     configure_logging()
 

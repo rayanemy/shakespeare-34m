@@ -26,6 +26,7 @@ def evaluate_hf_baseline(
     model_name: str = "gpt2",
     device: torch.device | None = None,
 ) -> float:
+    """Score the test split with a pretrained HuggingFace model for comparison."""
     if GPT2LMHeadModel is None or GPT2Tokenizer is None:
         raise ImportError(
             "transformers is required for the HuggingFace baseline. Install requirements.txt."
@@ -58,6 +59,7 @@ def evaluate_hf_baseline(
 
 
 def parse_args() -> argparse.Namespace:
+    """Read which baseline model and corpus metadata should be used."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-name", default="gpt2", help="HuggingFace model name.")
     parser.add_argument(
@@ -74,6 +76,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    """Recover the test split and run the pretrained baseline on it."""
     args = parse_args()
     logging.basicConfig(
         level=logging.INFO,

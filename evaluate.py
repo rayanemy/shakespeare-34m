@@ -21,6 +21,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def parse_args() -> argparse.Namespace:
+    """Read which checkpoint and corpus should be used for evaluation."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="Path to a saved checkpoint.")
     parser.add_argument(
@@ -32,6 +33,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def configure_logging() -> None:
+    """Enable readable logs for the evaluation script."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -39,6 +41,7 @@ def configure_logging() -> None:
 
 
 def load_tokenizer(class_name: str, state: dict[str, Any]):
+    """Restore the tokenizer so test text is encoded exactly like training data."""
     if class_name == "CharTokenizer":
         return CharTokenizer.from_dict(state)
     if class_name == "BPETokenizer":
@@ -52,6 +55,7 @@ def evaluate_checkpoint(
     batcher: SequenceBatcher,
     device: torch.device,
 ) -> tuple[float, float]:
+    """Measure checkpoint quality on the provided batches using loss and perplexity."""
     model.eval()
     losses: list[float] = []
     for batch in batcher:
@@ -68,6 +72,7 @@ def evaluate_checkpoint(
 
 
 def main() -> None:
+    """Rebuild the saved model and score it on the held-out test split."""
     args = parse_args()
     configure_logging()
 

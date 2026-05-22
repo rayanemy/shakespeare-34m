@@ -16,6 +16,7 @@ from train import detect_device, load_checkpoint_file
 
 
 def parse_args() -> argparse.Namespace:
+    """Read the generation settings supplied on the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="Path to a checkpoint.")
     parser.add_argument("--prompt", required=True, help="Prompt used to seed generation.")
@@ -34,6 +35,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_tokenizer(class_name: str, state: dict[str, Any]):
+    """Rebuild the tokenizer that was saved alongside the trained checkpoint."""
     if class_name == "CharTokenizer":
         return CharTokenizer.from_dict(state)
     if class_name == "BPETokenizer":
@@ -42,6 +44,7 @@ def load_tokenizer(class_name: str, state: dict[str, Any]):
 
 
 def load_artifacts(path: str | Path, device: torch.device):
+    """Load the model, tokenizer, and checkpoint metadata needed for generation."""
     checkpoint = load_checkpoint_file(path, device)
     tokenizer = load_tokenizer(checkpoint["tokenizer_class"], checkpoint["tokenizer_state"])
     config = TransformerConfig.from_dict(checkpoint["model_config"])
@@ -52,6 +55,7 @@ def load_artifacts(path: str | Path, device: torch.device):
 
 
 def _make_generator(device: torch.device, seed: int) -> torch.Generator:
+    """Create a seeded torch generator so sampling is repeatable."""
     if device.type == "cuda":
         generator = torch.Generator(device="cuda")
     else:
@@ -70,6 +74,7 @@ def sample_next_token(
     generator: torch.Generator | None = None,
     return_candidates: bool = False,
 ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor | None]:
+    """Choose the next token according to the requested sampling strategy."""
     if temperature == 0.0 or strategy == "greedy":
         token = torch.argmax(logits, dim=-1)
         if return_candidates:
@@ -125,6 +130,7 @@ def generate_token_ids(
     p: float = 0.9,
     seed: int = 42,
 ) -> list[int]:
+    """Extend the prompt token by token using the model's next-token predictions."""
     device = next(model.parameters()).device
     generator = _make_generator(device, seed)
 
@@ -160,6 +166,7 @@ def generate(
     p: float = 0.9,
     seed: int = 42,
 ) -> str:
+    """Turn a text prompt into generated text by encoding, sampling, and decoding."""
     prompt_ids = tokenizer.encode(prompt)
     token_ids = generate_token_ids(
         model,
@@ -175,6 +182,7 @@ def generate(
 
 
 def main() -> None:
+    """Load a checkpoint, generate text from the prompt, and print the result."""
     args = parse_args()
     device = detect_device()
     model, tokenizer, _ = load_artifacts(args.model, device)
