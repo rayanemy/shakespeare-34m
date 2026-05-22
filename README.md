@@ -1,13 +1,12 @@
 # Generative Transformer Models
 
-> Decoder-only transformer language models implemented from scratch in PyTorch.  
-> No `nn.Transformer`, no `nn.MultiheadAttention`, and no HuggingFace inside the core model stack.
+> Decoder-only transformer language models implemented from scratch in PyTorch.
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/YOUR_GITHUB_USERNAME_OR_ORG/generative-transformers/blob/main/notebooks/train_colab.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rayanemy/generative-transformers/blob/main/notebooks/train_colab.ipynb)
 
 ## Why from scratch?
 
-This project is intentionally built at the tensor-and-module level to demonstrate a real understanding of transformer internals rather than API usage. The goal is to make every important moving part inspectable: tokenization, batching, masking, attention, training, evaluation, and sampling.
+This project is built at the tensor-and-module level to help my understanding of transformer internals rather than API usage. The goal is to make every important moving part inspectable: tokenization, batching, masking, attention, training, evaluation, and sampling.
 
 ## Architecture
 
@@ -36,9 +35,7 @@ The implementation uses:
 
 ### Architecture Comparison
 
-All three configs below were trained on the same TinyShakespeare corpus so the
-architecture sweep is a clean apples-to-apples comparison of tokenizer choice,
-capacity, and optimization behavior.
+All three configs below were trained on the same TinyShakespeare corpus so the architecture sweep is a clean apples-to-apples comparison of tokenizer choice, capacity, and optimization behavior.
 
 | Config | Params | Final Train Loss | Best Val Loss | Best Val Perplexity | Test Perplexity | Time | Notes |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -51,7 +48,8 @@ The main takeaway is useful: on a tiny corpus, the smallest model wins. The
 larger BPE models have far more capacity, but TinyShakespeare is too small to
 fully reward that extra depth and width.
 
-### Training Curves
+### Training Curves (WIP)
+Should come soon.
 
 ![TensorBoard loss curves](docs/tensorboard_loss.png)
 
