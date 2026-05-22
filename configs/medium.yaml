@@ -1,0 +1,28 @@
+model:
+  d_model: 384
+  n_heads: 6
+  n_layers: 6
+  d_ff: 1536
+  seq_len: 256
+  dropout: 0.15
+  bias: false
+
+training:
+  epochs: 30
+  batch_size: 32
+  max_lr: 0.0002
+  min_lr: 0.00002
+  warmup_steps: 300
+  grad_clip: 1.0
+  patience: 5
+  weight_decay: 0.01
+
+data:
+  # BPE on the same corpus keeps the dataset constant while still showing
+  # tokenizer breadth across architectures.
+  corpus: data/corpus/shakespeare.txt
+  tokenizer: bpe
+  vocab_size: 512
+  seed: 42
+  val_fraction: 0.05
+  test_fraction: 0.05

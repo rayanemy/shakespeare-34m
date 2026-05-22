@@ -1,0 +1,86 @@
+"""Decoder-only transformer for autoregressive language modeling."""
+
+from __future__ import annotations
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from .config import TransformerConfig
+from .embedding import TransformerEmbedding
+from .transformer_block import DecoderBlock
+
+
+class DecoderTransformer(nn.Module):
+    """Stacked pre-norm decoder blocks with tied input/output embeddings."""
+
+    def __init__(self, config: TransformerConfig) -> None:
+        super().__init__()
+        self.config = config
+        self.embedding = TransformerEmbedding(config)
+        self.blocks = nn.ModuleList([DecoderBlock(config) for _ in range(config.n_layers)])
+        self.ln_f = nn.LayerNorm(config.d_model)
+        self.head = nn.Linear(config.d_model, config.vocab_size, bias=False)
+
+        self.apply(self._init_weights)
+        self.head.weight = self.embedding.token_emb.weight
+
+    @staticmethod
+    def _init_weights(module: nn.Module) -> None:
+        if isinstance(module, nn.Linear):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+
+    @staticmethod
+    def _build_causal_mask(seq_len: int, device: torch.device) -> torch.Tensor:
+        return torch.tril(torch.ones(seq_len, seq_len, device=device, dtype=torch.bool))
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        targets: torch.Tensor | None = None,
+        mask: torch.Tensor | None = None,
+        *,
+        return_attentions: bool = False,
+    ) -> tuple[torch.Tensor, torch.Tensor | None] | tuple[
+        torch.Tensor,
+        torch.Tensor | None,
+        list[torch.Tensor],
+    ]:
+        _, seq_len = x.shape
+        if mask is None:
+            # The decoder can only look left; otherwise next-token training cheats.
+            mask = self._build_causal_mask(seq_len, x.device)
+        else:
+            mask = mask.to(x.device)
+
+        hidden = self.embedding(x)
+        attentions: list[torch.Tensor] = []
+
+        for block in self.blocks:
+            if return_attentions:
+                hidden, attention_weights = block(hidden, mask, return_attention=True)
+                attentions.append(attention_weights)
+            else:
+                hidden = block(hidden, mask)
+
+        hidden = self.ln_f(hidden)
+        logits = self.head(hidden)
+
+        loss = None
+        if targets is not None:
+            loss = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)),
+                targets.reshape(-1),
+                ignore_index=self.config.pad_token_id,
+            )
+
+        if return_attentions:
+            return logits, loss, attentions
+        return logits, loss
+
+    def count_parameters(self) -> int:
+        return sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad)
