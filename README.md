@@ -48,8 +48,7 @@ The main takeaway is useful: on a tiny corpus, the smallest model wins. The
 larger BPE models have far more capacity, but TinyShakespeare is too small to
 fully reward that extra depth and width.
 
-### Training Curves (WIP)
-Should come soon.
+### Training Curves
 
 ![TensorBoard loss curves](docs/tensorboard_loss.png)
 
