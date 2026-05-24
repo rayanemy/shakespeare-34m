@@ -21,7 +21,7 @@ from model.transformer import DecoderTransformer
 
 try:
     from torch.utils.tensorboard import SummaryWriter
-except ModuleNotFoundError:  # pragma: no cover - optional runtime dependency
+except ModuleNotFoundError: # optional runtime dependency
     SummaryWriter = None
 
 
@@ -88,7 +88,7 @@ def load_checkpoint_file(path: str | Path, device: torch.device | str = "cpu"):
     """Load a full checkpoint, including the metadata needed to resume or evaluate."""
     try:
         return torch.load(path, map_location=device, weights_only=False)
-    except TypeError:  # pragma: no cover - older PyTorch versions
+    except TypeError:  # for older PyTorch versions
         return torch.load(path, map_location=device)
 
 

@@ -18,8 +18,6 @@ training:
   weight_decay: 0.01
 
 data:
-  # The large run stays on TinyShakespeare too, so all three configs are
-  # directly comparable in TensorBoard and the README table.
   corpus: data/corpus/shakespeare.txt
   tokenizer: bpe
   vocab_size: 1024

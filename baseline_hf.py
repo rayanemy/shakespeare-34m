@@ -57,7 +57,6 @@ def evaluate_hf_baseline(
     )
     return perplexity
 
-
 def parse_args() -> argparse.Namespace:
     """Read which baseline model and corpus metadata should be used."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -74,9 +73,9 @@ def parse_args() -> argparse.Namespace:
     )
     return parser.parse_args()
 
-
 def main() -> None:
     """Recover the test split and run the pretrained baseline on it."""
+
     args = parse_args()
     logging.basicConfig(
         level=logging.INFO,

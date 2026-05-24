@@ -31,14 +31,12 @@ def parse_args() -> argparse.Namespace:
     )
     return parser.parse_args()
 
-
 def configure_logging() -> None:
     """Enable readable logs for the evaluation script."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     )
-
 
 def load_tokenizer(class_name: str, state: dict[str, Any]):
     """Restore the tokenizer so test text is encoded exactly like training data."""
@@ -47,7 +45,6 @@ def load_tokenizer(class_name: str, state: dict[str, Any]):
     if class_name == "BPETokenizer":
         return BPETokenizer.from_dict(state)
     raise ValueError(f"Unsupported tokenizer class: {class_name}")
-
 
 @torch.no_grad()
 def evaluate_checkpoint(
@@ -110,7 +107,6 @@ def main() -> None:
 
     loss, perplexity = evaluate_checkpoint(model, batcher, device)
     LOGGER.info("loss=%.4f perplexity=%.4f", loss, perplexity)
-
 
 if __name__ == "__main__":
     main()

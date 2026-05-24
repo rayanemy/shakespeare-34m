@@ -42,7 +42,6 @@ def load_tokenizer(class_name: str, state: dict[str, Any]):
         return BPETokenizer.from_dict(state)
     raise ValueError(f"Unsupported tokenizer class: {class_name}")
 
-
 def load_artifacts(path: str | Path, device: torch.device):
     """Load the model, tokenizer, and checkpoint metadata needed for generation."""
     checkpoint = load_checkpoint_file(path, device)
@@ -53,7 +52,6 @@ def load_artifacts(path: str | Path, device: torch.device):
     model.eval()
     return model, tokenizer, checkpoint
 
-
 def _make_generator(device: torch.device, seed: int) -> torch.Generator:
     """Create a seeded torch generator so sampling is repeatable."""
     if device.type == "cuda":
@@ -62,7 +60,6 @@ def _make_generator(device: torch.device, seed: int) -> torch.Generator:
         generator = torch.Generator()
     generator.manual_seed(seed)
     return generator
-
 
 def sample_next_token(
     logits: torch.Tensor,
@@ -84,6 +81,8 @@ def sample_next_token(
     scaled_logits = logits / max(temperature, 1e-8)
 
     if strategy == "temperature":
+        # temperature : Sample from the full distribution, but with a temperature scaling factor applied to the logits.
+        
         probabilities = F.softmax(scaled_logits, dim=-1)
         token = torch.multinomial(probabilities, num_samples=1, generator=generator).squeeze(-1)
         if return_candidates:
@@ -91,6 +90,8 @@ def sample_next_token(
         return token
 
     if strategy == "top_k":
+        # top_k : Keep only the k most likely tokens and renormalize the probabilities.
+
         k = max(1, min(k, scaled_logits.size(-1)))
         topk_logits, topk_indices = torch.topk(scaled_logits, k=k, dim=-1)
         probabilities = F.softmax(topk_logits, dim=-1)
@@ -101,6 +102,8 @@ def sample_next_token(
         return token
 
     if strategy == "top_p":
+        # top_p : Keep the smallest set of tokens whose cumulative probability exceeds p, and renormalize.
+
         sorted_logits, sorted_indices = torch.sort(scaled_logits, descending=True, dim=-1)
         sorted_probabilities = F.softmax(sorted_logits, dim=-1)
         cumulative = torch.cumsum(sorted_probabilities, dim=-1)
@@ -116,7 +119,6 @@ def sample_next_token(
         return token
 
     raise ValueError(f"Unsupported sampling strategy: {strategy}")
-
 
 @torch.no_grad()
 def generate_token_ids(
@@ -152,7 +154,6 @@ def generate_token_ids(
         tokens = torch.cat([tokens, next_token.view(1, 1)], dim=1)
     return tokens[0].tolist()
 
-
 @torch.no_grad()
 def generate(
     model: DecoderTransformer,
@@ -180,7 +181,6 @@ def generate(
     )
     return tokenizer.decode(token_ids)
 
-
 def main() -> None:
     """Load a checkpoint, generate text from the prompt, and print the result."""
     args = parse_args()
@@ -198,7 +198,6 @@ def main() -> None:
         seed=args.seed,
     )
     print(text)
-
 
 if __name__ == "__main__":
     main()

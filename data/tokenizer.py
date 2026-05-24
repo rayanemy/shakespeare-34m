@@ -38,18 +38,22 @@ class CharTokenizer:
     @property
     def pad_token_id(self) -> int:
         return self.special_token_to_id["<pad>"]
+    # <pad>: Padding token used to fill in sequences to a fixed length.
 
     @property
     def bos_token_id(self) -> int:
         return self.special_token_to_id["<bos>"]
+    # <bos>: Beginning-of-sequence token (start of a text input).
 
     @property
     def eos_token_id(self) -> int:
         return self.special_token_to_id["<eos>"]
+    # <eos>: End-of-sequence token (end of a text input).
 
     @property
     def unk_token_id(self) -> int:
         return self.special_token_to_id["<unk>"]
+    # <unk>: Unknown token used for characters not in the vocabulary.
 
     def build_vocab(self, text: str) -> None:
         """Build the base character vocabulary from a corpus."""
@@ -59,14 +63,9 @@ class CharTokenizer:
         self.vocab_size = len(unique_chars)
         self._refresh_special_tokens()
 
-    def encode(
-        self,
-        text: str,
-        *,
-        add_bos: bool = False,
-        add_eos: bool = False,
-    ) -> list[int]:
-        """Convert text into token IDs."""
+    def encode(self, text: str, *, add_bos: bool = False, add_eos: bool = False,) -> list[int]:
+        """Converts: text -> token IDs."""
+
         if not self.char_to_idx:
             raise ValueError("Vocabulary has not been built yet.")
         token_ids: list[int] = []
@@ -78,7 +77,8 @@ class CharTokenizer:
         return token_ids
 
     def decode(self, ids: Iterable[int], *, skip_special_tokens: bool = True) -> str:
-        """Convert token IDs back into text."""
+        """Converts: token IDs -> text."""
+
         pieces: list[str] = []
         for token_id in ids:
             if token_id in self.idx_to_char:
@@ -101,7 +101,9 @@ class CharTokenizer:
 
     @classmethod
     def from_dict(cls, state: dict[str, object]) -> "CharTokenizer":
-        tokenizer = cls()
+        """Reconstruct a CharTokenizer from a state dictionary."""
+
+        tokenizer = cls() # We create an empty tokenizer and then populate its state from the dictionary.
         tokenizer.special_tokens = list(state.get("special_tokens", SPECIAL_TOKENS))
         raw_char_to_idx = state.get("char_to_idx", {})
         tokenizer.char_to_idx = {str(char): int(idx) for char, idx in dict(raw_char_to_idx).items()}
@@ -123,6 +125,8 @@ class CharTokenizer:
 
 class BPETokenizer:
     """Byte-Pair Encoding tokenizer built from scratch."""
+    # Reference implementation inspired by :
+    # https://huggingface.co/docs/tokenizers/python/latest/quicktour.html#train-a-bpe-tokenizer-from-scratch
 
     _segment_pattern = re.compile(r"\S+|\s")
 
@@ -237,13 +241,7 @@ class BPETokenizer:
         self.id_to_token = {idx: token for token, idx in self.vocab.items()}
         self._refresh_special_tokens()
 
-    def encode(
-        self,
-        text: str,
-        *,
-        add_bos: bool = False,
-        add_eos: bool = False,
-    ) -> list[int]:
+    def encode(self, text: str, *, add_bos: bool = False, add_eos: bool = False) -> list[int]:
         """Apply learned merges and convert the resulting symbols to IDs."""
         if not self.vocab:
             raise ValueError("Tokenizer has not been trained yet.")

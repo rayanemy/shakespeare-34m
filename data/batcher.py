@@ -33,10 +33,12 @@ class SequenceBatcher:
         shuffle: bool = True,
         stride: int | None = None,
     ) -> None:
+        
         if seq_len <= 0:
             raise ValueError("seq_len must be positive.")
         if batch_size <= 0:
             raise ValueError("batch_size must be positive.")
+        
         self.tokens = tokens
         self.seq_len = seq_len
         self.batch_size = batch_size
@@ -47,6 +49,7 @@ class SequenceBatcher:
 
     def _chunk(self, tokens: list[int]) -> list[tuple[list[int], list[int]]]:
         """Split a token stream into aligned input/target windows."""
+
         windows: list[tuple[list[int], list[int]]] = []
         if len(tokens) < 2:
             return windows
@@ -62,10 +65,13 @@ class SequenceBatcher:
 
     @staticmethod
     def create_causal_mask(seq_len: int) -> torch.Tensor:
+
         """Lower-triangular boolean mask that hides future tokens."""
         return torch.tril(torch.ones(seq_len, seq_len, dtype=torch.bool))
 
     def _collate(self, examples: list[tuple[list[int], list[int]]]) -> Batch:
+        """Pad a list of input/target pairs into a Batch."""
+
         lengths = torch.tensor([len(input_ids) for input_ids, _ in examples], dtype=torch.long)
         max_len = int(lengths.max().item())
         input_ids = torch.full(
@@ -105,5 +111,4 @@ class SequenceBatcher:
     def __len__(self) -> int:
         if not self.sequences:
             return 0
-        return math.ceil(len(self.sequences) / self.batch_size)
-
+        return math.ceil(len(self.sequences) / self.batch_size) # Number of batches per epoch

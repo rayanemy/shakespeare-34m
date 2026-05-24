@@ -4,6 +4,11 @@ import torch.nn.functional as F
 from model.config import TransformerConfig
 from model.transformer import DecoderTransformer
 
+# This file contains the following tests: 
+# 1. The forward pass produces logits of the correct shape and a non-None loss when targets are provided.
+# 2. The loss computed by the model matches a manual cross-entropy calculation, ignoring the pad token.
+# 3. The count_parameters method returns the expected number of parameters based on the model configuration.
+# 4. Two models initialized with the same random seed produce the same outputs for the same input, ensuring determinism.
 
 def make_config() -> TransformerConfig:
     return TransformerConfig(

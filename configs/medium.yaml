@@ -18,8 +18,8 @@ training:
   weight_decay: 0.01
 
 data:
-  # BPE on the same corpus keeps the dataset constant while still showing
-  # tokenizer breadth across architectures.
+  # BPE on the same corpus keeps the dataset constant while still showing tokenizer 
+  # breadth across architectures.
   corpus: data/corpus/shakespeare.txt
   tokenizer: bpe
   vocab_size: 512
