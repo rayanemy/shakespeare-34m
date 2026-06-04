@@ -82,7 +82,7 @@ def sample_next_token(
 
     if strategy == "temperature":
         # temperature : Sample from the full distribution, but with a temperature scaling factor applied to the logits.
-        
+
         probabilities = F.softmax(scaled_logits, dim=-1)
         token = torch.multinomial(probabilities, num_samples=1, generator=generator).squeeze(-1)
         if return_candidates:

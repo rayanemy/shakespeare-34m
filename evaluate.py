@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import logging
 import math
-from pathlib import Path
 from typing import Any
 
 import torch
@@ -15,7 +14,6 @@ from data.tokenizer import BPETokenizer, CharTokenizer
 from model.config import TransformerConfig
 from model.transformer import DecoderTransformer
 from train import detect_device, load_checkpoint_file, read_corpus, split_corpus
-
 
 LOGGER = logging.getLogger(__name__)
 

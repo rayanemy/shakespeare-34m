@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.request import urlretrieve
 
-
 SHAKESPEARE_URL = (
     "https://raw.githubusercontent.com/karpathy/char-rnn/master/"
     "data/tinyshakespeare/input.txt"
