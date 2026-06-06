@@ -9,23 +9,24 @@ from .config import TransformerConfig
 
 
 class TransformerEmbedding(nn.Module):
-    """Learned token embeddings plus GPT-style learned positional embeddings."""
+    """Learned token embeddings, plus GPT-style learned positions unless the model uses RoPE."""
 
     def __init__(self, config: TransformerConfig) -> None:
         super().__init__()
         self.max_seq_len = config.seq_len
         self.token_emb = nn.Embedding(config.vocab_size, config.d_model)
-        self.pos_emb = nn.Embedding(config.seq_len, config.d_model)
+        # with rotary embeddings, positions are applied inside attention instead
+        self.pos_emb = nn.Embedding(config.seq_len, config.d_model) if config.positions == "learned" else None
         self.dropout = nn.Dropout(config.dropout)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        batch_size, seq_len = x.shape
-        if seq_len > self.max_seq_len:
+    def forward(self, x: torch.Tensor, start_pos: int = 0) -> torch.Tensor:
+        _, seq_len = x.shape
+        if start_pos + seq_len > self.max_seq_len:
             raise ValueError(
-                f"Sequence length {seq_len} exceeds configured maximum {self.max_seq_len}."
+                f"Sequence length {start_pos + seq_len} exceeds configured maximum {self.max_seq_len}."
             )
-        positions = torch.arange(seq_len, device=x.device).unsqueeze(0)
-        token_embeddings = self.token_emb(x)
-        position_embeddings = self.pos_emb(positions)
-        return self.dropout(token_embeddings + position_embeddings)
-
+        embeddings = self.token_emb(x)
+        if self.pos_emb is not None:
+            positions = torch.arange(start_pos, start_pos + seq_len, device=x.device).unsqueeze(0)
+            embeddings = embeddings + self.pos_emb(positions)
+        return self.dropout(embeddings)
