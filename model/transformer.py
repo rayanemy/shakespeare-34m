@@ -8,6 +8,7 @@ import torch.nn.functional as F
 
 from .config import TransformerConfig
 from .embedding import TransformerEmbedding
+from .norm import build_norm
 from .transformer_block import DecoderBlock
 
 
@@ -19,7 +20,7 @@ class DecoderTransformer(nn.Module):
         self.config = config
         self.embedding = TransformerEmbedding(config)
         self.blocks = nn.ModuleList([DecoderBlock(config) for _ in range(config.n_layers)])
-        self.ln_f = nn.LayerNorm(config.d_model)
+        self.ln_f = build_norm(config)
         self.head = nn.Linear(config.d_model, config.vocab_size, bias=False)
 
         self.apply(self._init_weights)

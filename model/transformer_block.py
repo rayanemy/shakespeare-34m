@@ -8,6 +8,7 @@ import torch.nn as nn
 from .attention import MultiHeadAttention
 from .config import TransformerConfig
 from .feedforward import FeedForward
+from .norm import build_norm
 
 
 class DecoderBlock(nn.Module):
@@ -15,9 +16,9 @@ class DecoderBlock(nn.Module):
 
     def __init__(self, config: TransformerConfig) -> None:
         super().__init__()
-        self.ln1 = nn.LayerNorm(config.d_model)
+        self.ln1 = build_norm(config)
         self.attn = MultiHeadAttention(config)
-        self.ln2 = nn.LayerNorm(config.d_model)
+        self.ln2 = build_norm(config)
         self.ff = FeedForward(config)
 
     def forward(
