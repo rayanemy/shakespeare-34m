@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -24,6 +26,11 @@ class DecoderTransformer(nn.Module):
         self.head = nn.Linear(config.d_model, config.vocab_size, bias=False)
 
         self.apply(self._init_weights)
+        # gpt-2 §2.3: layers writing into the residual stream start 1/sqrt(2 * n_layers) smaller,
+        # so the stream does not grow with depth
+        for name, parameter in self.named_parameters():
+            if name.endswith(("W_o.weight", "net.3.weight", "down.weight")):
+                nn.init.normal_(parameter, mean=0.0, std=0.02 / math.sqrt(2 * config.n_layers))
         self.head.weight = self.embedding.token_emb.weight
 
     @staticmethod
@@ -74,7 +81,7 @@ class DecoderTransformer(nn.Module):
         loss = None
         if targets is not None:
             loss = F.cross_entropy(
-                logits.reshape(-1, logits.size(-1)),
+                logits.float().reshape(-1, logits.size(-1)),
                 targets.reshape(-1),
                 ignore_index=self.config.pad_token_id,
             )
