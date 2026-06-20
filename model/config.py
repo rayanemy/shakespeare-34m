@@ -21,6 +21,7 @@ class TransformerConfig:
     positions: str = "learned"  # or "rope"
     ffn: str = "gelu"  # or "swiglu"
     rope_base: float = 10000.0
+    fused_attention: bool = True
 
     @classmethod
     def from_dict(cls, values: dict[str, object]) -> "TransformerConfig":

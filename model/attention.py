@@ -43,6 +43,13 @@ class ScaledDotProductAttention(nn.Module):
         return output, weights
 
 
+def causal_mask(query_len: int, key_len: int, device: torch.device) -> torch.Tensor:
+    """Query i, the (key_len - query_len + i)-th token overall, may only see keys up to itself."""
+    offset = key_len - query_len
+    rows = torch.arange(query_len, device=device).unsqueeze(1) + offset
+    return torch.arange(key_len, device=device).unsqueeze(0) <= rows
+
+
 class MultiHeadAttention(nn.Module):
     """Multi-head masked self-attention written from the core matrix operations."""
 
@@ -53,6 +60,8 @@ class MultiHeadAttention(nn.Module):
 
         self.n_heads = config.n_heads
         self.d_k = config.d_model // config.n_heads
+        self.fused = config.fused_attention
+        self.dropout_p = config.dropout
         self.W_q = nn.Linear(config.d_model, config.d_model, bias=config.bias)
         self.W_k = nn.Linear(config.d_model, config.d_model, bias=config.bias)
         self.W_v = nn.Linear(config.d_model, config.d_model, bias=config.bias)
@@ -80,8 +89,20 @@ class MultiHeadAttention(nn.Module):
         if self.rope is not None:
             q, k = self.rope(q), self.rope(k)
 
-        attended, attention_weights = self.attn(q, k, v, mask)
-        self.last_attention_weights = attention_weights.detach()
+        if return_attention or not self.fused:
+            if mask is None:
+                mask = causal_mask(seq_len, seq_len, x.device)
+            attended, attention_weights = self.attn(q, k, v, mask)
+            self.last_attention_weights = attention_weights.detach()
+        else:
+            # same equation as ScaledDotProductAttention, in pytorch's fused kernel: it never stores the
+            # full attention matrix, which saves memory and time on long sequences
+            dropout = self.dropout_p if self.training else 0.0
+            if mask is None:
+                attended = F.scaled_dot_product_attention(q, k, v, dropout_p=dropout, is_causal=True)
+            else:
+                attended = F.scaled_dot_product_attention(q, k, v, attn_mask=mask.bool(), dropout_p=dropout)
+            attention_weights = None
 
         # Concatenate heads and apply the final output projection from §3.2.2.
         output = attended.transpose(1, 2).contiguous().view(batch_size, seq_len, channels)
