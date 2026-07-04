@@ -1,5 +1,6 @@
 torch
 PyYAML
+regex>=2023.0
 tqdm
 tensorboard
 transformers
@@ -7,4 +8,3 @@ matplotlib
 seaborn
 pytest
 jupyter
-
