@@ -1,6 +1,8 @@
 torch
+numpy>=1.26
 PyYAML
 regex>=2023.0
+pyarrow>=14.0
 tqdm
 tensorboard
 transformers
