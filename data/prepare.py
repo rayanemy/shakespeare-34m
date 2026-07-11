@@ -38,7 +38,10 @@ def split_shakespeare(text: str) -> dict[str, str]:
     return {"train": text[:train_end], "val": text[train_end:val_end], "test": text[val_end:]}
 
 
-
+def ngrams(text: str) -> set[int]:
+    """Every run of 13 consecutive words, hashed to save memory."""
+    words = re.findall(r"[a-z']+", text.lower())
+    return {hash(" ".join(words[i : i + NGRAM])) for i in range(len(words) - NGRAM + 1)}
 
 
 def strip_gutenberg(text: str) -> str:
@@ -48,7 +51,15 @@ def strip_gutenberg(text: str) -> str:
     return text.translate(QUOTES).replace("\r\n", "\n")
 
 
-
+def drop_held_out_plays(works: str) -> str:
+    """Cut each held-out play, from its title to the title of the next work."""
+    titles = re.findall(r"^ {4}(\S.*)$", works[: works.index("\n\n\n\n\n", works.index("Contents"))], flags=re.M)
+    for play in HELD_OUT_PLAYS:
+        following = titles[titles.index(play) + 1]
+        start = [m.start() for m in re.finditer(rf"^{re.escape(play)}\s*$", works, flags=re.M)][-1]
+        end = [m.start() for m in re.finditer(rf"^{re.escape(following)}\s*$", works, flags=re.M)][-1]
+        works = works[:start] + works[end:]
+    return works
 
 
 def tidy_play(text: str) -> str:
@@ -62,5 +73,27 @@ def is_boilerplate(paragraph: str) -> bool:
     return "gutenberg" in lowered or lowered.lstrip("[ ").startswith("transcriber")
 
 
-
+def early_modern(gutenberg_dir: Path, sources: Path, forbidden: set[int]) -> tuple[dict[str, str], dict]:
+    """One cleaned text per book, by gutenberg id."""
+    books, report = {}, Counter()
+    for line in sources.read_text(encoding="utf-8").splitlines()[1:]:
+        book = line.split(",")[0]
+        path = gutenberg_dir / f"pg{book}.txt"
+        if not path.exists():
+            report["missing books"] += 1
+            continue
+        text = strip_gutenberg(path.read_text(encoding="utf-8", errors="replace"))
+        if book == COMPLETE_WORKS:
+            text = drop_held_out_plays(text)
+        kept = []
+        for paragraph in re.split(r"\n\s*\n", tidy_play(text)):
+            if is_boilerplate(paragraph):
+                report["notes dropped"] += 1
+            elif ngrams(paragraph) & forbidden:
+                report["paragraphs dropped for overlap"] += 1
+            else:
+                kept.append(paragraph.strip("\n"))
+        books[book] = "\n\n".join(kept)
+        report["books"] += 1
+    return books, dict(report)
 
