@@ -1,107 +1,65 @@
-"""Evaluate a pretrained GPT-2 baseline on the same held-out test split."""
+"""Score OpenAI's GPT-2 models on the same held-out text, with the same function as our models.
+
+    python baseline_hf.py --split test --models gpt2 gpt2-medium gpt2-large
+"""
 
 from __future__ import annotations
 
 import argparse
-import logging
-import math
+import json
+from pathlib import Path
+from types import SimpleNamespace
 
 import torch
+import torch.nn as nn
 
-from train import detect_device, load_checkpoint_file, read_corpus, split_corpus
-
-try:
-    from transformers import GPT2LMHeadModel, GPT2Tokenizer
-except ModuleNotFoundError:  # pragma: no cover - optional runtime dependency
-    GPT2LMHeadModel = None
-    GPT2Tokenizer = None
+from evaluate import bits_per_character
+from train import detect_device, read_corpus, split_corpus
 
 
-LOGGER = logging.getLogger(__name__)
+class HuggingFaceAdapter(nn.Module):
+    """Gives a Hugging Face model the interface that bits_per_character expects."""
+
+    def __init__(self, model) -> None:
+        super().__init__()
+        self.model = model
+        self.config = SimpleNamespace(seq_len=model.config.n_positions)
+
+    def forward(self, x: torch.Tensor, targets=None):
+        return self.model(x).logits, None
 
 
-def evaluate_hf_baseline(
-    test_text: str,
-    *,
-    model_name: str = "gpt2",
-    device: torch.device | None = None,
-) -> float:
-    """Score the test split with a pretrained HuggingFace model for comparison."""
-    if GPT2LMHeadModel is None or GPT2Tokenizer is None:
-        raise ImportError(
-            "transformers is required for the HuggingFace baseline. Install requirements.txt."
-        )
+def score_gpt2(name: str, text: str, device: torch.device) -> dict[str, float]:
+    from transformers import GPT2LMHeadModel, GPT2TokenizerFast
 
-    device = device or detect_device()
-    tokenizer = GPT2Tokenizer.from_pretrained(model_name)
-    model = GPT2LMHeadModel.from_pretrained(model_name).to(device)
-    model.eval()
+    tokenizer = GPT2TokenizerFast.from_pretrained(name)
+    model = GPT2LMHeadModel.from_pretrained(name).to(device).eval()
+    tokens = torch.tensor(tokenizer(text)["input_ids"])
+    # gpt-2 marks the start of a document with its end-of-text token, like our models
+    score = bits_per_character(HuggingFaceAdapter(model), tokens, len(text), start_token=tokenizer.eos_token_id)
+    return {"parameters": model.num_parameters(), "bits_per_character": score}
 
-    encodings = tokenizer(
-        test_text,
-        return_tensors="pt",
-        truncation=True,
-        max_length=1024,
-    )
-    encodings = {key: value.to(device) for key, value in encodings.items()}
-
-    with torch.no_grad():
-        outputs = model(**encodings, labels=encodings["input_ids"])
-
-    perplexity = math.exp(outputs.loss.item())
-    LOGGER.info(
-        "%s perplexity=%.2f params=%.0fM",
-        model_name,
-        perplexity,
-        model.num_parameters() / 1e6,
-    )
-    return perplexity
-
-def parse_args() -> argparse.Namespace:
-    """Read which baseline model and corpus metadata should be used."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-name", default="gpt2", help="HuggingFace model name.")
-    parser.add_argument(
-        "--checkpoint",
-        default=None,
-        help="Optional training checkpoint used to recover the corpus split metadata.",
-    )
-    parser.add_argument(
-        "--corpus",
-        default=None,
-        help="Optional text file. Required if --checkpoint is not provided.",
-    )
-    return parser.parse_args()
 
 def main() -> None:
-    """Recover the test split and run the pretrained baseline on it."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--corpus", default="data/corpus/shakespeare.txt")
+    parser.add_argument("--split", choices=("val", "test"), default="test")
+    parser.add_argument("--models", nargs="+", default=["gpt2", "gpt2-medium", "gpt2-large"])
+    parser.add_argument("--output", type=Path, default=Path("results/gpt2_baselines.json"))
+    args = parser.parse_args()
 
-    args = parse_args()
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    )
-    corpus_path = args.corpus
-    val_fraction = 0.1
-    test_fraction = 0.1
-
-    if args.checkpoint:
-        checkpoint = load_checkpoint_file(args.checkpoint, "cpu")
-        metadata = checkpoint.get("metadata", {})
-        corpus_path = corpus_path or metadata.get("corpus_path")
-        val_fraction = float(metadata.get("val_fraction", val_fraction))
-        test_fraction = float(metadata.get("test_fraction", test_fraction))
-
-    if corpus_path is None:
-        raise ValueError("Provide either --corpus or --checkpoint.")
-
-    raw_text = read_corpus(corpus_path)
-    _, _, test_text = split_corpus(
-        raw_text,
-        val_fraction=val_fraction,
-        test_fraction=test_fraction,
-    )
-    evaluate_hf_baseline(test_text, model_name=args.model_name)
+    _, val_text, test_text = split_corpus(read_corpus(args.corpus), val_fraction=0.05, test_fraction=0.05)
+    text = test_text if args.split == "test" else val_text
+    device = detect_device()
+    results = {}
+    for name in args.models:
+        results[name] = score_gpt2(name, text, device)
+        print(f"{name}: {results[name]['bits_per_character']:.4f} bits per character on the {args.split} text")
+    # validation and test scores share one file
+    saved = json.loads(args.output.read_text(encoding="utf-8")) if args.output.exists() else {}
+    saved[args.split] = results
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(saved, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

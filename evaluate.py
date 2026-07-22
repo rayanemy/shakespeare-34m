@@ -1,110 +1,81 @@
-"""Evaluate a trained checkpoint on the held-out test split."""
+"""Score a checkpoint in bits per character on held-out text.
+
+    python evaluate.py --model checkpoints/early_modern_best.pt --split test
+
+Perplexity depends on the tokenizer: a model with bigger tokens has fewer, harder predictions to
+make. Bits per character divide the same total loss by the number of characters instead, so
+models with different tokenizers, and GPT-2, can be compared directly.
+"""
 
 from __future__ import annotations
 
 import argparse
-import logging
 import math
-from typing import Any
 
 import torch
+import torch.nn.functional as F
 
-from data.batcher import SequenceBatcher
-from data.tokenizer import BPETokenizer, CharTokenizer
-from model.config import TransformerConfig
+from generate import load_artifacts
 from model.transformer import DecoderTransformer
-from train import detect_device, load_checkpoint_file, read_corpus, split_corpus
+from train import detect_device, read_corpus, split_corpus
 
-LOGGER = logging.getLogger(__name__)
-
-
-def parse_args() -> argparse.Namespace:
-    """Read which checkpoint and corpus should be used for evaluation."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", required=True, help="Path to a saved checkpoint.")
-    parser.add_argument(
-        "--corpus",
-        default=None,
-        help="Optional corpus override. Defaults to the checkpoint metadata path.",
-    )
-    return parser.parse_args()
-
-def configure_logging() -> None:
-    """Enable readable logs for the evaluation script."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    )
-
-def load_tokenizer(class_name: str, state: dict[str, Any]):
-    """Restore the tokenizer so test text is encoded exactly like training data."""
-    if class_name == "CharTokenizer":
-        return CharTokenizer.from_dict(state)
-    if class_name == "BPETokenizer":
-        return BPETokenizer.from_dict(state)
-    raise ValueError(f"Unsupported tokenizer class: {class_name}")
 
 @torch.no_grad()
-def evaluate_checkpoint(
+def bits_per_character(
     model: DecoderTransformer,
-    batcher: SequenceBatcher,
-    device: torch.device,
-) -> tuple[float, float]:
-    """Measure checkpoint quality on the provided batches using loss and perplexity."""
-    model.eval()
-    losses: list[float] = []
-    for batch in batcher:
-        input_ids = batch.input_ids.to(device)
-        targets = batch.targets.to(device)
-        mask = batch.mask.to(device)
-        _, loss = model(input_ids, targets=targets, mask=mask)
-        if loss is not None:
-            losses.append(loss.item())
+    tokens: torch.Tensor,
+    characters: int,
+    *,
+    start_token: int | None = None,
+    stride: int | None = None,
+) -> float:
+    """Total loss in bits divided by the number of characters in the text.
 
-    average_loss = sum(losses) / max(len(losses), 1)
-    perplexity = math.exp(average_loss) if losses else float("inf")
-    return average_loss, perplexity
+    The text is read through windows of seq_len tokens that overlap by half, so that every token
+    is predicted with at least seq_len / 2 tokens of context, and each token is counted once.
+    """
+    model.eval()
+    device = next(model.parameters()).device
+    if start_token is not None:
+        # a document separator first, so that the first real token is predicted too
+        tokens = torch.cat((torch.tensor([start_token]), tokens))
+    context = model.config.seq_len
+    stride = stride or context // 2
+
+    total_nats = 0.0
+    scored = 1  # index of the first token not predicted yet
+    for start in range(0, len(tokens) - 1, stride):
+        window = tokens[start : start + context + 1].to(device)
+        logits, _ = model(window[None, :-1])
+        targets = window[1:].clone()
+        # skip the targets that the previous window already predicted
+        targets[: scored - start - 1] = -100
+        total_nats += F.cross_entropy(logits[0].float(), targets, ignore_index=-100, reduction="sum").item()
+        scored = start + len(window)
+        if scored >= len(tokens):
+            break
+    return total_nats / characters / math.log(2)
 
 
 def main() -> None:
-    """Rebuild the saved model and score it on the held-out test split."""
-    args = parse_args()
-    configure_logging()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--model", nargs="+", required=True, help="One or more saved checkpoints.")
+    parser.add_argument("--split", choices=("val", "test"), default="test")
+    args = parser.parse_args()
 
     device = detect_device()
-    checkpoint = load_checkpoint_file(args.model, device)
-    tokenizer = load_tokenizer(
-        checkpoint["tokenizer_class"],
-        checkpoint["tokenizer_state"],
-    )
+    for path in args.model:
+        model, tokenizer, checkpoint = load_artifacts(path, device)
+        data = checkpoint["data_config"]
+        _, val_text, test_text = split_corpus(
+            read_corpus(data["corpus"]),
+            val_fraction=float(data.get("val_fraction", 0.05)),
+            test_fraction=float(data.get("test_fraction", 0.05)),
+        )
+        text = val_text if args.split == "val" else test_text
+        score = bits_per_character(model, torch.tensor(tokenizer.encode(text)), len(text))
+        print(f"{path}: {score:.4f} bits per character on the {args.split} text")
 
-    model_config = TransformerConfig.from_dict(checkpoint["model_config"])
-    model = DecoderTransformer(model_config).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
-
-    metadata = checkpoint.get("metadata", {})
-    corpus_path = args.corpus or metadata.get("corpus_path")
-    if corpus_path is None:
-        raise ValueError("No corpus path provided and none was stored in the checkpoint metadata.")
-
-    raw_text = read_corpus(corpus_path)
-    _, _, test_text = split_corpus(
-        raw_text,
-        val_fraction=float(metadata.get("val_fraction", 0.1)),
-        test_fraction=float(metadata.get("test_fraction", 0.1)),
-    )
-    test_tokens = tokenizer.encode(test_text)
-    batch_size = int(checkpoint.get("training_config", {}).get("batch_size", 64))
-    batcher = SequenceBatcher(
-        test_tokens,
-        seq_len=model_config.seq_len,
-        batch_size=batch_size,
-        pad_token_id=tokenizer.pad_token_id,
-        shuffle=False,
-    )
-
-    loss, perplexity = evaluate_checkpoint(model, batcher, device)
-    LOGGER.info("loss=%.4f perplexity=%.4f", loss, perplexity)
 
 if __name__ == "__main__":
     main()
