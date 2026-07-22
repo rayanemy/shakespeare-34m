@@ -1,0 +1,30 @@
+{
+ "val": {
+  "gpt2": {
+   "parameters": 124439808,
+   "bits_per_character": 1.8195825412652056
+  },
+  "gpt2-medium": {
+   "parameters": 354823168,
+   "bits_per_character": 1.5070861553464503
+  },
+  "gpt2-large": {
+   "parameters": 774030080,
+   "bits_per_character": 1.5682073974181856
+  }
+ },
+ "test": {
+  "gpt2": {
+   "parameters": 124439808,
+   "bits_per_character": 1.8107793947295834
+  },
+  "gpt2-medium": {
+   "parameters": 354823168,
+   "bits_per_character": 1.5481414400892575
+  },
+  "gpt2-large": {
+   "parameters": 774030080,
+   "bits_per_character": 1.6324138400691384
+  }
+ }
+}
