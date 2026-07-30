@@ -15,9 +15,7 @@ import math
 import torch
 import torch.nn.functional as F
 
-from generate import load_artifacts
 from model.transformer import DecoderTransformer
-from train import detect_device, read_corpus, split_corpus
 
 
 @torch.no_grad()
@@ -58,6 +56,9 @@ def bits_per_character(
 
 
 def main() -> None:
+    from generate import load_artifacts
+    from train import detect_device, read_corpus, split_corpus
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", nargs="+", required=True, help="One or more saved checkpoints.")
     parser.add_argument("--split", choices=("val", "test"), default="test")

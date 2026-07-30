@@ -8,13 +8,14 @@ model:
   bias: false
 
 training:
-  epochs: 30
+  max_steps: 2000
   batch_size: 64
   max_lr: 0.0003
   min_lr: 0.00003
   warmup_steps: 200
   grad_clip: 1.0
   patience: 5
+  eval_interval: 100
   weight_decay: 0.01
 
 data:
