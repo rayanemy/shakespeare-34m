@@ -1,8 +1,10 @@
 import math
 
+import numpy as np
 import torch
 import torch.nn as nn
 
+from data.dataset import Source, TokenStream
 from evaluate import bits_per_character
 from model.config import TransformerConfig
 from model.transformer import DecoderTransformer
@@ -41,3 +43,23 @@ def test_every_token_is_scored_once_whatever_the_stride():
         bits_per_character(model, tokens, 29, stride=32),
         rel_tol=1e-5,
     )
+
+
+def test_token_stream_targets_are_the_next_tokens():
+    tokens = np.arange(1000, dtype=np.uint16)
+    stream = TokenStream([Source(tokens, 1.0)], seq_len=16, seed=0)
+
+    inputs, targets = stream.batch(4, torch.device("cpu"))
+
+    assert inputs.shape == targets.shape == (4, 16)
+    assert torch.equal(targets, inputs + 1)
+
+
+def test_token_stream_draws_sources_in_proportion_to_their_weights():
+    common, rare = np.zeros(500, dtype=np.uint16), np.ones(500, dtype=np.uint16)
+    stream = TokenStream([Source(common, 0.9), Source(rare, 0.1)], seq_len=8, seed=0)
+
+    inputs, _ = stream.batch(2000, torch.device("cpu"))
+
+    share_of_rare = inputs[:, 0].float().mean().item()
+    assert 0.07 < share_of_rare < 0.13
