@@ -214,8 +214,15 @@ class Splits:
 
 
 def build_optimizer(model: DecoderTransformer, training: dict[str, Any], device: torch.device) -> torch.optim.Optimizer:
-    return torch.optim.AdamW(model.parameters(), lr=float(training["max_lr"]),
-                             weight_decay=float(training.get("weight_decay", 0.01)))
+    """AdamW, with weight decay on the weight matrices only: decaying norms and biases only hurts."""
+    matrices = [p for p in model.parameters() if p.requires_grad and p.dim() >= 2]
+    others = [p for p in model.parameters() if p.requires_grad and p.dim() < 2]
+    groups = [
+        {"params": matrices, "weight_decay": float(training.get("weight_decay", 0.1))},
+        {"params": others, "weight_decay": 0.0},
+    ]
+    betas = tuple(training.get("betas", (0.9, 0.95)))
+    return torch.optim.AdamW(groups, lr=float(training["max_lr"]), betas=betas, fused=device.type == "cuda")
 
 
 def validation_score(model: DecoderTransformer, tokens: np.ndarray, characters: int, tokenizer) -> float:
