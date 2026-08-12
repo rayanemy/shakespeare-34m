@@ -33,6 +33,20 @@ def test_fused_attention_matches_the_reference_equations():
     assert torch.allclose(fused(x), reference(x), atol=1e-5)
 
 
+def test_kv_cache_gives_the_same_logits_as_a_full_pass():
+    torch.manual_seed(0)
+    model = DecoderTransformer(modern_config()).eval()
+    tokens = torch.randint(0, 40, (1, 12))
+    full_logits, _ = model(tokens)
+
+    caches = model.new_caches()
+    prompt_logits, _ = model(tokens[:, :5], caches=caches)
+    step_logits = [model(tokens[:, i : i + 1], caches=caches)[0] for i in range(5, 12)]
+    cached_logits = torch.cat([prompt_logits] + step_logits, dim=1)
+
+    assert torch.allclose(cached_logits, full_logits, atol=1e-5)
+
+
 def test_rope_attention_scores_depend_only_on_the_distance():
     rope = RotaryEmbedding(head_dim=8, max_seq_len=32)
     q, k = torch.randn(1, 1, 1, 8), torch.randn(1, 1, 1, 8)
