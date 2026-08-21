@@ -1,6 +1,7 @@
 """Hand-written training loop for decoder-only transformers.
 
-    python train.py --config configs/small.yaml
+    python train.py --config configs/pretrain.yaml
+    python train.py --config configs/early_modern.yaml   # continues from the pretrained checkpoint
 """
 
 from __future__ import annotations
