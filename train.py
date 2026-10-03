@@ -166,17 +166,16 @@ def save_checkpoint(
     path: Path,
     *,
     model: DecoderTransformer,
-    optimizer: torch.optim.Optimizer,
+    optimizer: torch.optim.Optimizer | None,
     tokenizer,
     model_config: TransformerConfig,
     training_config: dict[str, Any],
     data_config: dict[str, Any],
     metadata: dict[str, Any],
 ) -> None:
-    """Saves the model together with the state needed to reproduce the run."""
+    """Saves the model with its tokenizer and settings, and the optimizer's state when training may resume."""
     payload = {
         "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": optimizer.state_dict(),
         "model_config": model_config.to_dict(),
         "training_config": training_config,
         "data_config": data_config,
@@ -184,6 +183,8 @@ def save_checkpoint(
         "tokenizer_state": tokenizer.to_dict(),
         "metadata": metadata,
     }
+    if optimizer is not None:
+        payload["optimizer_state_dict"] = optimizer.state_dict()
     torch.save(payload, path)
 
 
@@ -289,11 +290,12 @@ def main() -> None:
     writer = SummaryWriter(log_dir=str(Path("runs") / run_name))
     LOGGER.info("%s: %.1fM parameters", run_name, model.count_parameters() / 1e6)
 
-    def checkpoint(path: Path, step: int, best: float) -> None:
+    # the best checkpoint is for using the model, so it leaves out the optimizer (twice the model's size)
+    def checkpoint(path: Path, step: int, best: float, *, with_optimizer: bool) -> None:
         save_checkpoint(
             path,
             model=model,
-            optimizer=optimizer,
+            optimizer=optimizer if with_optimizer else None,
             tokenizer=tokenizer,
             model_config=model_config,
             training_config=training,
@@ -347,14 +349,14 @@ def main() -> None:
             LOGGER.info("step %d: validation %.4f bits per character", step, val_bpc)
             if val_bpc < best_bpc:
                 best_bpc, evals_without_improvement = val_bpc, 0
-                checkpoint(checkpoint_dir / f"{run_name}_best.pt", step, best_bpc)
+                checkpoint(checkpoint_dir / f"{run_name}_best.pt", step, best_bpc, with_optimizer=False)
             else:
                 evals_without_improvement += 1
                 if patience and evals_without_improvement >= patience:
                     LOGGER.info("Stopping: no improvement in %d evaluations.", patience)
                     break
 
-    checkpoint(checkpoint_dir / f"{run_name}_last.pt", step, best_bpc)
+    checkpoint(checkpoint_dir / f"{run_name}_last.pt", step, best_bpc, with_optimizer=True)
     best = load_checkpoint_file(checkpoint_dir / f"{run_name}_best.pt", device)
     model.load_state_dict(best["model_state_dict"])
     test_bpc = validation_score(model, *splits.test, tokenizer)
