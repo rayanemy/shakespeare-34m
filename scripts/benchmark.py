@@ -3,13 +3,14 @@
     python scripts/benchmark.py --model checkpoints/early_modern_best.pt
 
 1. Tokenizer: the original BPE against the byte-level one, learning the same number of merges.
-2. Generation: tokens per second with and without the KV cache.
+2. Generation: time to produce one new token after a given number of tokens, with and without the KV cache.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -20,8 +21,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from data.tokenizer import BPETokenizer, ByteBPETokenizer  # noqa: E402
-from generate import generate_token_ids, load_artifacts  # noqa: E402
-from train import detect_device, read_corpus, split_corpus  # noqa: E402
+from generate import load_artifacts  # noqa: E402
+from train import read_corpus, split_corpus  # noqa: E402
 
 
 def time_it(function) -> tuple[float, object]:
@@ -48,21 +49,45 @@ def benchmark_tokenizers(train_text: str, test_text: str, merges: int) -> dict[s
     }
 
 
-def benchmark_generation(model, prompt: list[int], lengths: list[int], device: torch.device) -> list[dict]:
+def synchronize(device: torch.device) -> None:
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+
+
+@torch.no_grad()
+def seconds_per_token(model, context: int, use_cache: bool, repeats: int) -> float:
+    """Median time to produce one new token after `context` tokens."""
+    device = next(model.parameters()).device
+    tokens = torch.randint(0, model.config.vocab_size, (1, context + 1), device=device)
+    times = []
+    for _ in range(repeats + 1):
+        if use_cache:
+            caches = model.new_caches()
+            model(tokens[:, :context], caches=caches)
+        synchronize(device)
+        start = time.perf_counter()
+        if use_cache:
+            model(tokens[:, context:], caches=caches)
+        else:
+            model(tokens)
+        synchronize(device)
+        times.append(time.perf_counter() - start)
+    return statistics.median(times[1:])  # the first run is a warm-up
+
+
+def benchmark_generation(checkpoint: str, device: torch.device, contexts: list[int], repeats: int) -> list[dict]:
+    model, _, _ = load_artifacts(checkpoint, device)
     results = []
-    for length in lengths:
-        speeds = {}
-        for use_cache in (False, True):
-            generate_token_ids(model, prompt, max_tokens=8, strategy="greedy", use_cache=use_cache)  # warm-up
-            if device.type == "cuda":
-                torch.cuda.synchronize()
-            seconds, _ = time_it(
-                lambda: generate_token_ids(model, prompt, max_tokens=length, strategy="greedy", use_cache=use_cache)
-            )
-            speeds["with_cache" if use_cache else "without_cache"] = length / seconds
-        speeds["speedup"] = speeds["with_cache"] / speeds["without_cache"]
-        results.append({"new_tokens": length, **speeds})
-        print(f"{length} tokens: {speeds['without_cache']:.0f} -> {speeds['with_cache']:.0f} tokens/s")
+    for context in contexts:
+        without_cache = seconds_per_token(model, context, use_cache=False, repeats=repeats)
+        with_cache = seconds_per_token(model, context, use_cache=True, repeats=repeats)
+        results.append({
+            "context": context,
+            "without_cache_ms": without_cache * 1000,
+            "with_cache_ms": with_cache * 1000,
+            "speedup": without_cache / with_cache,
+        })
+        print(f"{device.type}, {context} tokens of context: {without_cache * 1000:.1f} -> {with_cache * 1000:.1f} ms")
     return results
 
 
@@ -70,7 +95,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", default="checkpoints/early_modern_best.pt")
     parser.add_argument("--merges", type=int, default=500)
-    parser.add_argument("--lengths", type=int, nargs="+", default=[128, 512, 2048])
+    parser.add_argument("--contexts", type=int, nargs="+", default=[128, 512, 1023])
+    parser.add_argument("--repeats", type=int, default=9)
     parser.add_argument("--output", type=Path, default=Path("results/benchmarks.json"))
     args = parser.parse_args()
 
@@ -80,12 +106,12 @@ def main() -> None:
     speedups = tokenizers["train_speedup"], tokenizers["encode_speedup"]
     print("tokenizer: training %.0fx faster, encoding %.0fx faster" % speedups)
 
-    device = detect_device()
-    model, tokenizer, _ = load_artifacts(args.model, device)
-    prompt = tokenizer.encode("PROSPERO:\nNow does my project gather to a head;")
-    generation = benchmark_generation(model, prompt, args.lengths, device)
+    devices = [torch.device("cpu")] + ([torch.device("cuda")] if torch.cuda.is_available() else [])
+    generation = {
+        device.type: benchmark_generation(args.model, device, args.contexts, args.repeats) for device in devices
+    }
 
-    report = {"device": torch.cuda.get_device_name() if device.type == "cuda" else str(device)}
+    report = {"gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None}
     report |= {"tokenizer": tokenizers, "generation": generation}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=1), encoding="utf-8")

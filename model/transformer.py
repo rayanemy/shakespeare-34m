@@ -93,7 +93,7 @@ class DecoderTransformer(nn.Module):
 
     def new_caches(self) -> list[KVCache]:
         """One empty key/value cache per layer, for generation."""
-        return [KVCache() for _ in self.blocks]
+        return [KVCache(self.config.seq_len) for _ in self.blocks]
 
     def count_parameters(self) -> int:
         return sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad)
