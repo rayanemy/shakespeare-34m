@@ -71,7 +71,7 @@ def draw_results(theme: dict) -> plt.Figure:
 
 
 def draw_training(theme: dict) -> plt.Figure:
-    """Validation score while training, against GPT-2 on the same text."""
+    """Validation loss while training, against GPT-2 on the same text."""
     figure, axes = plt.subplots(figsize=(8.2, 4))
     style(axes, theme, grid="y")
     tokens, scores = [], []
@@ -98,7 +98,7 @@ def draw_training(theme: dict) -> plt.Figure:
     axes.set_xlim(0, right)
     axes.set_ylim(1.2, 2.8)
     axes.set_xlabel("Training tokens (millions)", color=theme["muted"], fontsize=11)
-    title(axes, theme, "Validation score while training", "Bits per character on held-out Shakespeare, lower is better")
+    title(axes, theme, "Validation loss while training", "Bits per character on held-out Shakespeare, lower is better")
     return figure
 
 
