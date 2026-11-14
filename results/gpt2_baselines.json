@@ -11,6 +11,10 @@
   "gpt2-large": {
    "parameters": 774030080,
    "bits_per_character": 1.5682073974181856
+  },
+  "gpt2-xl": {
+   "parameters": 1557611200,
+   "bits_per_character": 1.6795040076134158
   }
  },
  "test": {
@@ -25,6 +29,10 @@
   "gpt2-large": {
    "parameters": 774030080,
    "bits_per_character": 1.6324138400691384
+  },
+  "gpt2-xl": {
+   "parameters": 1557611200,
+   "bits_per_character": 1.7074831429710173
   }
  }
 }
