@@ -8,7 +8,7 @@
 
 On Shakespeare it never saw, the model needs 1.44 bits per character (lower is better). GPT-2 Medium, the best GPT-2 model on this text, needs 1.55 with 10 times more parameters.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/results_dark.png"><img alt="Bits per character on held-out Shakespeare: this model 1.44 after specialization and 1.50 after pretraining, GPT-2 Medium 1.55, GPT-2 Large 1.63, GPT-2 1.81, and the first version's models between 2.40 and 2.70" src="docs/results_light.png" width="680"></picture>
+<img alt="Bits per character on held-out Shakespeare: this model 1.44 after specialization and 1.50 after pretraining, GPT-2 Medium 1.55, GPT-2 Large 1.63, GPT-2 XL 1.71, GPT-2 1.81, and the first version's models between 2.40 and 2.70" src="docs/results.png" width="680">
 
 ## Dataset credits
 
@@ -34,7 +34,7 @@ So I rebuilt the project to beat GPT-2 for real. I modernized the architecture, 
 
 ## How It Works
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pipeline_dark.png"><img alt="Web pages, old books and TinyShakespeare's training plays go through cleaning, then the tokenizer, then pretraining of a 34M-parameter model on 642M tokens, then specialization on Early Modern English" src="docs/pipeline_light.png"></picture>
+<img alt="Web pages, old books and TinyShakespeare's training plays go through cleaning, then the tokenizer, then pretraining of a 34M-parameter model on 642M tokens, then specialization on Early Modern English" src="docs/pipeline.png">
 
 - **Cleaning:** any web page or paragraph that shares 13 words in a row with the held-out text is dropped. Shakespeare's Complete Works shared 13,903 such sequences with it before I cut the two plays out, and none after. The check also removed 27 web pages, and 1,489 duplicate pages went too.
 - **Tokenizer:** a byte-level BPE, like GPT-2's, learned on 209 MB of the data. It has 16,388 tokens, about 3 characters each on Shakespeare.
@@ -60,11 +60,11 @@ The first version's settings are still the defaults, so its configs and checkpoi
 
 Bits per character is the average number of yes-or-no questions a model needs to guess the next character. It doesn't depend on the tokenizer, so models with different tokenizers can be compared. GPT-2 is scored by the same code as my model, on the whole text.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/training_dark.png"><img alt="Validation loss while training: the model passes GPT-2 after 66M tokens, GPT-2 Large after 210M and GPT-2 Medium after 315M, ends pretraining at 1.44 and specialization at 1.37" src="docs/training_light.png" width="680"></picture>
+<img alt="Validation loss while training: the model passes GPT-2 after 66M tokens, GPT-2 XL after 105M, GPT-2 Large after 210M and GPT-2 Medium after 315M, ends pretraining at 1.44 and specialization at 1.37" src="docs/training.png" width="680">
 
 - Pretraining alone is enough to beat every GPT-2 model (1.50 on the test text). Shakespeare's other plays and the old books matter more here than size.
 - Specialization brings the model down to 1.44.
-- GPT-2 Large (774M) does worse than GPT-2 Medium (355M) on this text.
+- GPT-2 Large (774M) and XL (1.5B) do worse than GPT-2 Medium (355M) on this text.
 
 ### Speed
 
@@ -83,7 +83,7 @@ With the cache, a new token costs about the same at any length. The GPU gains le
 
 ### What the model looks at
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/attention_heatmap_dark.png"><img alt="Attention of the first head in layers 1, 4 and 8 for the prompt ROMEO: But soft, what light through yonder window breaks?" src="docs/attention_heatmap_light.png"></picture>
+<img alt="Attention of the first head in layers 1, 4 and 8 for the prompt ROMEO: But soft, what light through yonder window breaks?" src="docs/attention_heatmap.png">
 
 In layer 8, each token mostly looks at the one just before it. In layer 4, the words of the line look back at the line break after the speaker's name. The [notebook](notebooks/attention_visualization.ipynb) shows every head.
 
@@ -146,7 +146,7 @@ python evaluate.py --model checkpoints/early_modern_best.pt --split test
 Reproduce the comparison and the figures:
 
 ```bash
-python baseline_hf.py --split test     # downloads the three GPT-2 models, about 5 GB
+python baseline_hf.py --split test     # downloads the four GPT-2 models, about 11 GB
 python scripts/benchmark.py
 python scripts/charts.py
 python scripts/attention_heatmap.py

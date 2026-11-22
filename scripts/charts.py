@@ -1,4 +1,4 @@
-"""Draw the README charts from the saved results, for GitHub's light and dark modes.
+"""Draw the README charts from the saved results, in GitHub's dark mode.
 
     python scripts/charts.py
 """
@@ -16,13 +16,14 @@ from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
-THEMES = {
-    "light": {"surface": "#ffffff", "text": "#191919", "muted": "#666666", "grid": "#e6e6e6",
-              "ours": "#257de0", "gpt2": "#f47230", "before": "#a8a8a8"},
-    "dark": {"surface": "#0d1117", "text": "#efefef", "muted": "#9c9c9c", "grid": "#262c36",
-             "ours": "#338ced", "gpt2": "#e76624", "before": "#5f6670"},
+THEME = {"surface": "#0d1117", "text": "#efefef", "muted": "#9c9c9c", "grid": "#262c36",
+         "ours": "#338ced", "gpt2": "#e76624", "before": "#5f6670"}
+GPT2_NAMES = {
+    "gpt2": "GPT-2 (124M)",
+    "gpt2-medium": "GPT-2 Medium (355M)",
+    "gpt2-large": "GPT-2 Large (774M)",
+    "gpt2-xl": "GPT-2 XL (1.5B)",
 }
-GPT2_NAMES = {"gpt2": "GPT-2 (124M)", "gpt2-medium": "GPT-2 Medium (355M)", "gpt2-large": "GPT-2 Large (774M)"}
 
 
 def read(name: str) -> dict:
@@ -151,12 +152,11 @@ def draw_pipeline(theme: dict) -> plt.Figure:
 def main() -> None:
     plt.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
     for name, draw in (("pipeline", draw_pipeline), ("results", draw_results), ("training", draw_training)):
-        for mode, theme in THEMES.items():
-            figure = draw(theme)
-            path = ROOT / "docs" / f"{name}_{mode}.png"
-            figure.savefig(path, dpi=160, facecolor=theme["surface"], bbox_inches="tight", pad_inches=0.2)
-            plt.close(figure)
-            print(path.relative_to(ROOT))
+        figure = draw(THEME)
+        path = ROOT / "docs" / f"{name}.png"
+        figure.savefig(path, dpi=160, facecolor=THEME["surface"], bbox_inches="tight", pad_inches=0.2)
+        plt.close(figure)
+        print(path.relative_to(ROOT))
 
 
 if __name__ == "__main__":
