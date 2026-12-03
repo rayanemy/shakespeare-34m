@@ -24,14 +24,6 @@ The last 10% of TinyShakespeare runs from the middle of *The Taming of the Shrew
 
 The books are listed in [`data/early_modern_sources.csv`](data/early_modern_sources.csv): Shakespeare's other plays and poems, the King James Bible, plays by Marlowe, Jonson, Fletcher, Middleton and others, and the books Shakespeare drew on, such as Holinshed's *Chronicles*. None of the data is stored here. A script downloads it (see [Quick Start](#quick-start)).
 
-## Where the Project Comes From
-
-My first version trained three small models on TinyShakespeare and compared them with GPT-2 using perplexity. Its numbers looked good: 6.03 for my smallest model, 50.68 for GPT-2. But perplexity depends on the tokenizer. A model that guesses one character at a time has far fewer options than one guessing whole words, so the two numbers couldn't be compared. GPT-2 had also only been scored on the first 1,024 tokens of the text.
-
-Once I scored every model in bits per character, on the same text and in the same way, GPT-2 was clearly ahead: 1.81 against 2.40 for my best model. And the best of my three was the middle one, not the smallest, as I had concluded.
-
-So I rebuilt the project to beat GPT-2 for real. I modernized the architecture, wrote a much faster tokenizer, cleaned 840M tokens of training data, and added a second training stage on English from Shakespeare's time.
-
 ## How It Works
 
 <img alt="Web pages, old books and TinyShakespeare's training plays go through cleaning, then the tokenizer, then pretraining of a 34M-parameter model on 642M tokens, then specialization on Early Modern English" src="docs/pipeline.png">
@@ -65,6 +57,7 @@ Bits per character is the average number of yes-or-no questions a model needs to
 - Pretraining alone is enough to beat every GPT-2 model (1.50 on the test text). Shakespeare's other plays and the old books matter more here than size.
 - Specialization brings the model down to 1.44.
 - GPT-2 Large (774M) and XL (1.5B) do worse than GPT-2 Medium (355M) on this text.
+- GPT-2 learned from modern web pages, so on modern text it would win easily.
 
 ### Speed
 
@@ -115,15 +108,6 @@ How I have found you in the
 
 More samples, and the first version's for comparison, are in [`docs/sample_generations.md`](docs/sample_generations.md).
 
-## Design Decisions
-
-- I compare models in bits per character, never in perplexity (that's how my first version seemed to beat GPT-2).
-- GPT-2 goes through the same function as my model, with the same sliding windows of 1,024 tokens.
-- The held-out text is kept out of the tokenizer's data too. The overlap check works on 13 words in a row, so that common phrases like "I pray you, sir" don't count.
-- I chose 34M parameters for the 3.5 hours I had on my GPU. That's about 19 tokens per parameter, close to the 20 the Chinchilla paper found best. A 49M model would have seen 40% fewer tokens.
-- I kept my own attention code next to PyTorch's fused version. The heatmaps need its weights, and a test checks that both give the same result.
-- The checkpoint used for generation leaves out the optimizer's state, which is twice the size of the model: 137 MB instead of 409.
-
 ## Quick Start
 
 The trained model is in the [latest release](https://github.com/rayanemy/generative-transformers/releases/latest). Put `early_modern_best.pt` in `checkpoints/`, then:
@@ -154,46 +138,34 @@ python scripts/attention_heatmap.py
 
 The [Makefile](Makefile) has a shortcut for each step. The first version's three models still train with `python train.py --config configs/small.yaml` (or medium, large), also in [Colab](https://colab.research.google.com/github/rayanemy/generative-transformers/blob/main/notebooks/train_colab.ipynb).
 
+## Where the Project Comes From
+
+My first version trained three small models on TinyShakespeare and compared them with GPT-2 using perplexity. Its numbers looked good: 6.03 for my smallest model, 50.68 for GPT-2. But perplexity depends on the tokenizer. A model that guesses one character at a time has far fewer options than one guessing whole words, so the two numbers couldn't be compared. GPT-2 had also only been scored on the first 1,024 tokens of the text.
+
+Once I scored every model in bits per character, on the same text and in the same way, GPT-2 was clearly ahead: 1.81 against 2.40 for my best model. And the best of my three was the middle one, not the smallest, as I had concluded.
+
+So I rebuilt the project to beat GPT-2 for real. I modernized the architecture, wrote a much faster tokenizer, cleaned 840M tokens of training data, and added a second training stage on English from Shakespeare's time.
+
 ## Project Structure
 
 ```text
 generative-transformers/
-|-- model/
-|   |-- transformer.py            # embeddings, decoder blocks, output head
-|   |-- transformer_block.py      # attention and feed-forward, each with a residual
-|   |-- attention.py              # multi-head attention and the KV cache
-|   |-- rope.py                   # rotary positions
-|   |-- norm.py                   # RMSNorm
-|   |-- feedforward.py            # SwiGLU, and the first version's GELU
-|   |-- embedding.py
-|   `-- config.py
+|-- model/                        # transformer, attention and KV cache, RoPE, RMSNorm, SwiGLU
 |-- data/
-|   |-- download.py               # TinyShakespeare, and with --all the pretraining data
+|   |-- download.py
 |   |-- prepare.py                # cleaning, overlap check, tokenizer, token files
 |   |-- early_modern_sources.csv  # the 174 books
-|   |-- tokenizer.py              # character, BPE and byte-level BPE tokenizers
-|   |-- dataset.py                # random windows from the token files
-|   `-- batcher.py                # batches for the first version
-|-- configs/                      # pretrain, early_modern, and the first version's three
-|-- scripts/                      # benchmark, charts, attention heatmap
-|-- results/                      # every score and learning curve, as JSON
-|-- notebooks/                    # Colab training, attention
+|   `-- tokenizer.py              # character, BPE and byte-level BPE
+|-- configs/
+|-- scripts/                      # benchmark and charts
+|-- results/                      # every score and learning curve
+|-- notebooks/
 |-- tests/
-|-- docs/                         # README images and sample generations
 |-- train.py
-|-- evaluate.py                   # bits per character on held-out text
-|-- generate.py                   # sampling, with the KV cache
+|-- evaluate.py
+|-- generate.py
 `-- baseline_hf.py                # GPT-2, scored the same way
 ```
-
-## Known Limitations
-
-- The comparison plays to my model's strengths. It learned from old books and Shakespeare's other plays, while GPT-2 learned from modern web pages. It shows that the right data can beat size, not that my model is better than GPT-2 in general: on modern text, GPT-2 would win easily.
-- I kept TinyShakespeare's usual split, so the model saw the opening scenes of *The Taming of the Shrew*, which come just before the held-out text.
-- The test text is small (55,770 characters), and each stage was trained once, with a single seed.
-- Pretraining used an earlier list of books that included 20 later ones, picked up by author name (John Gould Fletcher, a 1920s poet, for John Fletcher, for example). They were about 1% of pretraining, and I removed them before the specialization stage.
-- The samples sound right line by line, but scenes don't hold together, and the same character sometimes speaks twice in a row.
-- On the GPU, the KV cache only pays off for long texts (see [Speed](#speed)).
 
 ## References
 
