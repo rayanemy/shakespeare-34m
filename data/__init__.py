@@ -2,7 +2,7 @@
 
 from .batcher import Batch, SequenceBatcher
 from .dataset import TextDataset
-from .tokenizer import BPETokenizer, CharTokenizer
+from .tokenizer import BPETokenizer, ByteBPETokenizer, CharTokenizer
 
 __all__ = [
     "Batch",
@@ -10,4 +10,5 @@ __all__ = [
     "TextDataset",
     "CharTokenizer",
     "BPETokenizer",
+    "ByteBPETokenizer",
 ]
