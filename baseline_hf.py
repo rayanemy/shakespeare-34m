@@ -1,6 +1,6 @@
 """Score OpenAI's GPT-2 models on the same held-out text, with the same function as our models.
 
-    python baseline_hf.py --split test --models gpt2 gpt2-medium gpt2-large
+    python baseline_hf.py --split test --models gpt2 gpt2-medium gpt2-large gpt2-xl
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--corpus", default="data/corpus/shakespeare.txt")
     parser.add_argument("--split", choices=("val", "test"), default="test")
-    parser.add_argument("--models", nargs="+", default=["gpt2", "gpt2-medium", "gpt2-large"])
+    parser.add_argument("--models", nargs="+", default=["gpt2", "gpt2-medium", "gpt2-large", "gpt2-xl"])
     parser.add_argument("--output", type=Path, default=Path("results/gpt2_baselines.json"))
     args = parser.parse_args()
 
@@ -55,9 +55,9 @@ def main() -> None:
     for name in args.models:
         results[name] = score_gpt2(name, text, device)
         print(f"{name}: {results[name]['bits_per_character']:.4f} bits per character on the {args.split} text")
-    # validation and test scores share one file
+    # validation and test scores share one file, and scoring one model keeps the others' scores
     saved = json.loads(args.output.read_text(encoding="utf-8")) if args.output.exists() else {}
-    saved[args.split] = results
+    saved.setdefault(args.split, {}).update(results)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(saved, indent=1), encoding="utf-8")
 
