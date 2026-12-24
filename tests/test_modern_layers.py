@@ -1,5 +1,6 @@
 import torch
 
+from model.attention import MultiHeadAttention
 from model.config import TransformerConfig
 from model.norm import RMSNorm
 from model.rope import RotaryEmbedding
@@ -20,6 +21,16 @@ def modern_config(**overrides) -> TransformerConfig:
         ffn="swiglu",
     )
     return TransformerConfig(**{**values, **overrides})
+
+
+def test_fused_attention_matches_the_reference_equations():
+    torch.manual_seed(0)
+    reference = MultiHeadAttention(modern_config(fused_attention=False)).eval()
+    fused = MultiHeadAttention(modern_config(fused_attention=True)).eval()
+    fused.load_state_dict(reference.state_dict())
+    x = torch.randn(2, 10, 32)
+
+    assert torch.allclose(fused(x), reference(x), atol=1e-5)
 
 
 def test_rope_attention_scores_depend_only_on_the_distance():

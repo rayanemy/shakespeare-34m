@@ -58,11 +58,8 @@ class DecoderTransformer(nn.Module):
         torch.Tensor | None,
         list[torch.Tensor],
     ]:
-        _, seq_len = x.shape
-        if mask is None:
-            # The decoder can only look left; otherwise next-token training cheats.
-            mask = self._build_causal_mask(seq_len, x.device)
-        else:
+        # without a mask, attention applies the causal one itself, which lets the fused kernel skip building it
+        if mask is not None:
             mask = mask.to(x.device)
 
         hidden = self.embedding(x)
