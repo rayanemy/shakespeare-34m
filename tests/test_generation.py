@@ -16,7 +16,7 @@ class DummyModel(nn.Module):
         self.config = SimpleNamespace(seq_len=seq_len, pad_token_id=pad_token_id)
 
     def new_caches(self):
-        return [KVCache()]
+        return [KVCache(max_len=self.config.seq_len)]
 
     def forward(self, x, targets=None, mask=None, caches=None):
         batch_size, seq_len = x.shape

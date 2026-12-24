@@ -1,0 +1,54 @@
+{
+ "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
+ "tokenizer": {
+  "merges": 500,
+  "original_train_seconds": 17.24627319999854,
+  "byte_level_train_seconds": 0.29841810002108105,
+  "train_speedup": 57.792316212656736,
+  "original_encode_seconds": 1.9914888000057545,
+  "byte_level_encode_seconds": 0.01566080001066439,
+  "encode_speedup": 127.16392512832225
+ },
+ "generation": {
+  "cpu": [
+   {
+    "context": 128,
+    "without_cache_ms": 30.813500023214146,
+    "with_cache_ms": 5.857600015588105,
+    "speedup": 5.260430883162728
+   },
+   {
+    "context": 512,
+    "without_cache_ms": 100.95069999806583,
+    "with_cache_ms": 7.8267000208143145,
+    "speedup": 12.898245713978776
+   },
+   {
+    "context": 1023,
+    "without_cache_ms": 202.54630001727492,
+    "with_cache_ms": 7.358799979556352,
+    "speedup": 27.524365464474283
+   }
+  ],
+  "cuda": [
+   {
+    "context": 128,
+    "without_cache_ms": 5.383000010624528,
+    "with_cache_ms": 5.578999989666045,
+    "speedup": 0.9648682596514488
+   },
+   {
+    "context": 512,
+    "without_cache_ms": 10.90160000603646,
+    "with_cache_ms": 5.587399995420128,
+    "speedup": 1.95110427300216
+   },
+   {
+    "context": 1023,
+    "without_cache_ms": 19.32439999654889,
+    "with_cache_ms": 6.2621000106446445,
+    "speedup": 3.085929634419806
+   }
+  ]
+ }
+}

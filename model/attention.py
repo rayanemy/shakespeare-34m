@@ -52,19 +52,27 @@ class KVCache:
     previous tokens never change, so they are kept instead of being recomputed at every step.
     """
 
+    max_len: int
     keys: torch.Tensor | None = None
     values: torch.Tensor | None = None
+    length: int = 0
 
     def __len__(self) -> int:
-        return 0 if self.keys is None else self.keys.size(-2)
+        return self.length
 
     def append(self, keys: torch.Tensor, values: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Store the new keys and values, and return those of every token so far."""
         if self.keys is None:
-            self.keys, self.values = keys, values
-        else:
-            self.keys = torch.cat((self.keys, keys), dim=-2)
-            self.values = torch.cat((self.values, values), dim=-2)
-        return self.keys, self.values
+            # room for the whole context is reserved once, so a new token never copies the previous ones
+            shape = (*keys.shape[:2], self.max_len, keys.size(-1))
+            self.keys, self.values = keys.new_empty(shape), values.new_empty(shape)
+        end = self.length + keys.size(-2)
+        if end > self.max_len:
+            raise ValueError(f"The cache holds {self.max_len} tokens, not {end}.")
+        self.keys[:, :, self.length : end] = keys
+        self.values[:, :, self.length : end] = values
+        self.length = end
+        return self.keys[:, :, :end], self.values[:, :, :end]
 
 
 def causal_mask(query_len: int, key_len: int, device: torch.device) -> torch.Tensor:
@@ -128,6 +136,9 @@ class MultiHeadAttention(nn.Module):
             dropout = self.dropout_p if self.training else 0.0
             if start_pos == 0 and mask is None:
                 attended = F.scaled_dot_product_attention(q, k, v, dropout_p=dropout, is_causal=True)
+            elif start_pos > 0 and seq_len == 1:
+                # a single new token may look at every token before it, so it needs no mask
+                attended = F.scaled_dot_product_attention(q, k, v, dropout_p=dropout)
             else:
                 if mask is None or start_pos > 0:
                     mask = causal_mask(seq_len, k.size(-2), x.device)
