@@ -1,4 +1,4 @@
 #!/bin/bash
 set -euo pipefail
 
-python data/download.py
+python data/download.py "$@"
