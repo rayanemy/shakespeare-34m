@@ -15,9 +15,7 @@ import math
 import torch
 import torch.nn.functional as F
 
-from generate import load_artifacts
 from model.transformer import DecoderTransformer
-from train import detect_device, read_corpus, split_corpus
 
 
 @torch.no_grad()
@@ -58,23 +56,31 @@ def bits_per_character(
 
 
 def main() -> None:
+    # imported here because train.py itself imports this module
+    import json
+    from pathlib import Path
+
+    from generate import load_artifacts
+    from train import Splits, detect_device, validation_score
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", nargs="+", required=True, help="One or more saved checkpoints.")
     parser.add_argument("--split", choices=("val", "test"), default="test")
+    parser.add_argument("--output", type=Path, help="Optional JSON file for the scores.")
     args = parser.parse_args()
 
     device = detect_device()
+    scores = {}
     for path in args.model:
         model, tokenizer, checkpoint = load_artifacts(path, device)
-        data = checkpoint["data_config"]
-        _, val_text, test_text = split_corpus(
-            read_corpus(data["corpus"]),
-            val_fraction=float(data.get("val_fraction", 0.05)),
-            test_fraction=float(data.get("test_fraction", 0.05)),
-        )
-        text = val_text if args.split == "val" else test_text
-        score = bits_per_character(model, torch.tensor(tokenizer.encode(text)), len(text))
+        splits = Splits(checkpoint["data_config"], tokenizer, model.config.seq_len, seed=0)
+        tokens, characters = getattr(splits, args.split)
+        score = validation_score(model, tokens, characters, tokenizer)
+        scores[Path(path).stem] = {"parameters": model.count_parameters(), "bits_per_character": score}
         print(f"{path}: {score:.4f} bits per character on the {args.split} text")
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps({args.split: scores}, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
