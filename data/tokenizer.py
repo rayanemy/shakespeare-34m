@@ -8,7 +8,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Iterable
 
-
 SPECIAL_TOKENS = ("<pad>", "<bos>", "<eos>", "<unk>")
 
 

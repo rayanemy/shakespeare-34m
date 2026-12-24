@@ -1,13 +1,5 @@
 from data.tokenizer import BPETokenizer, CharTokenizer
 
-# Test cases for CharTokenizer
-# 1. test_char_tokenizer_round_trip_identity: Verify that encoding and then decoding returns the original text.
-# 2. test_char_tokenizer_vocab_size_matches_unique_characters: Ensure that the vocabulary size matches the number of unique characters in the input text.
-
-# Test cases for BPETokenizer
-# 1. test_bpe_merge_count_matches_vocab_growth: Check that the number of merges corresponds to the increase in vocabulary size from the initial character set.
-# 2. test_bpe_tokenizer_round_trip_identity: Verify that encoding and then decoding returns the original text for the BPE
-# 3. test_bpe_compresses_repetitive_text_better_than_char_level: Ensure that the BPE tokenizer produces a shorter encoded sequence for repetitive text compared to the character-level tokenizer.
 
 def test_char_tokenizer_round_trip_identity():
     text = "To be,\nor not to be?"

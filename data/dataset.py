@@ -26,5 +26,5 @@ class TextDataset(torch.utils.data.Dataset):
         x = torch.tensor(self.tokens[start : start + self.seq_len], dtype=torch.long)
         y = torch.tensor(self.tokens[start + 1 : start + self.seq_len + 1], dtype=torch.long)
         return x, y
-    
+
     # We shift the target sequence by one token to create input-target pairs for autoregressive training.

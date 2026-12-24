@@ -6,11 +6,6 @@ import torch.nn as nn
 from data.tokenizer import CharTokenizer
 from generate import generate, generate_token_ids, sample_next_token
 
-# This file contains the following tests:
-# 1. test_greedy_generation_is_deterministic: Greedy generation produces the same output for the same seed.
-# 2. test_top_k_samples_only_from_top_k_candidates: Top-k sampling only samples from the top-k candidates.
-# 3. test_generated_sequence_length_matches_max_tokens: The generated sequence length matches the specified max_tokens.
-# 4. test_temperature_zero_matches_greedy: Temperature sampling with temperature=0 produces the same output as greedy sampling.
 
 class DummyModel(nn.Module):
     def __init__(self, vocab_size: int, seq_len: int, pad_token_id: int) -> None:

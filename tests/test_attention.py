@@ -3,14 +3,6 @@ import torch
 from model.attention import MultiHeadAttention
 from model.config import TransformerConfig
 
-# This file contains the following tests:
-# 1. test_attention_output_shape: The output shape of the attention layer is correct.
-# 2. test_attention_respects_causal_mask: The attention respects the causal mask.
-# 3. test_attention_weights_sum_to_one: The attention weights sum to one across the appropriate dimension.
-# 4. test_attention_weights_zero_above_diagonal: The attention weights are zero for positions above the diagonal in the causal mask.
-
-# Note : We ensure that future tokens do not attend to past tokens by using a causal mask. 
-# The tests check that the attention mechanism correctly applies this mask and produces the expected output shapes and weight distributions.
 
 def make_attention() -> MultiHeadAttention:
     config = TransformerConfig(

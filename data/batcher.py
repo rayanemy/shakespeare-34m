@@ -33,12 +33,12 @@ class SequenceBatcher:
         shuffle: bool = True,
         stride: int | None = None,
     ) -> None:
-        
+
         if seq_len <= 0:
             raise ValueError("seq_len must be positive.")
         if batch_size <= 0:
             raise ValueError("batch_size must be positive.")
-        
+
         self.tokens = tokens
         self.seq_len = seq_len
         self.batch_size = batch_size
