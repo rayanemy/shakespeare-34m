@@ -24,7 +24,7 @@ def fetch(url: str, target: Path) -> None:
     if target.exists():
         return
     target.parent.mkdir(parents=True, exist_ok=True)
-    request = Request(url, headers={"User-Agent": "generative-transformers data download"})
+    request = Request(url, headers={"User-Agent": "shakespeare-34m data download"})
     partial = target.with_suffix(".part")
     with urlopen(request, timeout=120) as response, partial.open("wb") as handle:
         while chunk := response.read(1 << 20):
