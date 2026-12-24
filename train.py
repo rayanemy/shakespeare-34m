@@ -269,6 +269,7 @@ def main() -> None:
     splits = Splits(data_section, tokenizer, model_config.seq_len, seed)
 
     batch_size = int(training.get("batch_size", 8))
+    grad_accum = int(training.get("grad_accum", 1))
     max_steps = int(training["max_steps"])
     warmup_steps = int(training.get("warmup_steps", 100))
     max_lr = float(training["max_lr"])
@@ -276,6 +277,8 @@ def main() -> None:
     grad_clip = float(training.get("grad_clip", 1.0))
     eval_interval = int(training.get("eval_interval", 100))
     patience = int(training.get("patience", 0))
+    # bfloat16 keeps float32's range, so unlike float16 it needs no loss scaling
+    autocast_dtype = torch.bfloat16 if device.type == "cuda" and torch.cuda.is_bf16_supported() else None
     optimizer = build_optimizer(model, training, device)
 
     checkpoint_dir = Path(args.checkpoint_dir)
@@ -299,7 +302,7 @@ def main() -> None:
 
     history: list[dict[str, float]] = []
     best_bpc, evals_without_improvement = float("inf"), 0
-    tokens_per_step = batch_size * model_config.seq_len
+    tokens_per_step = batch_size * grad_accum * model_config.seq_len
     started = time.time()
     for step in range(1, max_steps + 1):
         model.train()
@@ -307,10 +310,13 @@ def main() -> None:
         for group in optimizer.param_groups:
             group["lr"] = lr
 
-        inputs, targets = splits.train.batch(batch_size, device)
-        _, loss = model(inputs, targets=targets)
-        loss.backward()
-        step_loss = loss.item()
+        step_loss = 0.0
+        for _ in range(grad_accum):
+            inputs, targets = splits.train.batch(batch_size, device)
+            with torch.autocast(device.type, dtype=autocast_dtype, enabled=autocast_dtype is not None):
+                _, loss = model(inputs, targets=targets)
+            (loss / grad_accum).backward()
+            step_loss += loss.item() / grad_accum
         grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip)
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
