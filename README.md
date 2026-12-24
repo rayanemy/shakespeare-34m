@@ -60,7 +60,7 @@ The first version's settings are still the defaults, so its configs and checkpoi
 
 Bits per character is the average number of yes-or-no questions a model needs to guess the next character. It doesn't depend on the tokenizer, so models with different tokenizers can be compared. GPT-2 is scored by the same code as my model, on the whole text.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/training_dark.png"><img alt="Validation score while training: the model passes GPT-2 after 66M tokens, GPT-2 Large after 210M and GPT-2 Medium after 315M, ends pretraining at 1.44 and specialization at 1.37" src="docs/training_light.png" width="680"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/training_dark.png"><img alt="Validation loss while training: the model passes GPT-2 after 66M tokens, GPT-2 Large after 210M and GPT-2 Medium after 315M, ends pretraining at 1.44 and specialization at 1.37" src="docs/training_light.png" width="680"></picture>
 
 - Pretraining alone is enough to beat every GPT-2 model (1.50 on the test text). Shakespeare's other plays and the old books matter more here than size.
 - Specialization brings the model down to 1.44.
