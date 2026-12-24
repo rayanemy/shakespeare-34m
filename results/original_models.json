@@ -1,0 +1,16 @@
+{
+ "test": {
+  "small_best": {
+   "parameters": 3233536,
+   "bits_per_character": 2.553568944097996
+  },
+  "medium_best": {
+   "parameters": 10923264,
+   "bits_per_character": 2.3954145200820594
+  },
+  "large_best": {
+   "parameters": 25971712,
+   "bits_per_character": 2.69893919872942
+  }
+ }
+}
