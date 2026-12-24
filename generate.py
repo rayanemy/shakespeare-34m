@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Any
 
 import torch
 import torch.nn.functional as F
 
-from data.tokenizer import BPETokenizer, CharTokenizer
+from data.tokenizer import tokenizer_from_dict
 from model.config import TransformerConfig
 from model.transformer import DecoderTransformer
 from train import detect_device, load_checkpoint_file
@@ -34,18 +33,10 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_tokenizer(class_name: str, state: dict[str, Any]):
-    """Rebuild the tokenizer that was saved alongside the trained checkpoint."""
-    if class_name == "CharTokenizer":
-        return CharTokenizer.from_dict(state)
-    if class_name == "BPETokenizer":
-        return BPETokenizer.from_dict(state)
-    raise ValueError(f"Unsupported tokenizer class: {class_name}")
-
 def load_artifacts(path: str | Path, device: torch.device):
     """Load the model, tokenizer, and checkpoint metadata needed for generation."""
     checkpoint = load_checkpoint_file(path, device)
-    tokenizer = load_tokenizer(checkpoint["tokenizer_class"], checkpoint["tokenizer_state"])
+    tokenizer = tokenizer_from_dict(checkpoint["tokenizer_class"], checkpoint["tokenizer_state"])
     config = TransformerConfig.from_dict(checkpoint["model_config"])
     model = DecoderTransformer(config).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
@@ -131,18 +122,28 @@ def generate_token_ids(
     k: int = 40,
     p: float = 0.9,
     seed: int = 42,
+    use_cache: bool = True,
 ) -> list[int]:
-    """Extend the prompt token by token using the model's next-token predictions."""
+    """Extend the prompt token by token using the model's next-token predictions.
+
+    With the cache, each step runs the model on the newest token only, reusing the keys and values
+    of all the previous ones. Without it, every step reprocesses the whole context.
+    """
     device = next(model.parameters()).device
     generator = _make_generator(device, seed)
+    context_size = model.config.seq_len
+    tokens = list(prompt_ids) or [model.config.pad_token_id]
 
-    if not prompt_ids:
-        prompt_ids = [model.config.pad_token_id]
-
-    tokens = torch.tensor([prompt_ids], dtype=torch.long, device=device)
+    caches = None
     for _ in range(max_tokens):
-        context = tokens[:, -model.config.seq_len :]
-        logits, _ = model(context)
+        if not use_cache:
+            logits, _ = model(torch.tensor([tokens[-context_size:]], device=device))
+        elif caches is None or len(caches[0]) == context_size:
+            # the cache starts empty, or is full: restart it from the last half of the context
+            caches = model.new_caches()
+            logits, _ = model(torch.tensor([tokens[-(context_size // 2) :]], device=device), caches=caches)
+        else:
+            logits, _ = model(torch.tensor([tokens[-1:]], device=device), caches=caches)
         next_token = sample_next_token(
             logits[:, -1, :],
             strategy=strategy,
@@ -151,8 +152,8 @@ def generate_token_ids(
             p=p,
             generator=generator,
         )
-        tokens = torch.cat([tokens, next_token.view(1, 1)], dim=1)
-    return tokens[0].tolist()
+        tokens.append(int(next_token))
+    return tokens
 
 @torch.no_grad()
 def generate(

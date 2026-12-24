@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import torch
 import torch.nn as nn
@@ -43,6 +44,29 @@ class ScaledDotProductAttention(nn.Module):
         return output, weights
 
 
+@dataclass
+class KVCache:
+    """Keys and values of the tokens already processed by one attention layer.
+
+    During generation, each new token only needs its own query: the keys and values of the
+    previous tokens never change, so they are kept instead of being recomputed at every step.
+    """
+
+    keys: torch.Tensor | None = None
+    values: torch.Tensor | None = None
+
+    def __len__(self) -> int:
+        return 0 if self.keys is None else self.keys.size(-2)
+
+    def append(self, keys: torch.Tensor, values: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        if self.keys is None:
+            self.keys, self.values = keys, values
+        else:
+            self.keys = torch.cat((self.keys, keys), dim=-2)
+            self.values = torch.cat((self.values, values), dim=-2)
+        return self.keys, self.values
+
+
 def causal_mask(query_len: int, key_len: int, device: torch.device) -> torch.Tensor:
     """Query i, the (key_len - query_len + i)-th token overall, may only see keys up to itself."""
     offset = key_len - query_len
@@ -79,28 +103,34 @@ class MultiHeadAttention(nn.Module):
         mask: torch.Tensor | None = None,
         *,
         return_attention: bool = False,
+        cache: KVCache | None = None,
     ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
         batch_size, seq_len, channels = x.shape
+        start_pos = len(cache) if cache is not None else 0
 
         # Vaswani et al. §3.2.2: project once, then split into parallel heads.
         q = self.W_q(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         k = self.W_k(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         v = self.W_v(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         if self.rope is not None:
-            q, k = self.rope(q), self.rope(k)
+            q, k = self.rope(q, start_pos), self.rope(k, start_pos)
+        if cache is not None:
+            k, v = cache.append(k, v)
 
         if return_attention or not self.fused:
-            if mask is None:
-                mask = causal_mask(seq_len, seq_len, x.device)
+            if mask is None or cache is not None:
+                mask = causal_mask(seq_len, k.size(-2), x.device)
             attended, attention_weights = self.attn(q, k, v, mask)
             self.last_attention_weights = attention_weights.detach()
         else:
             # same equation as ScaledDotProductAttention, in pytorch's fused kernel: it never stores the
             # full attention matrix, which saves memory and time on long sequences
             dropout = self.dropout_p if self.training else 0.0
-            if mask is None:
+            if start_pos == 0 and mask is None:
                 attended = F.scaled_dot_product_attention(q, k, v, dropout_p=dropout, is_causal=True)
             else:
+                if mask is None or start_pos > 0:
+                    mask = causal_mask(seq_len, k.size(-2), x.device)
                 attended = F.scaled_dot_product_attention(q, k, v, attn_mask=mask.bool(), dropout_p=dropout)
             attention_weights = None
 

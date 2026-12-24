@@ -5,6 +5,7 @@ import torch.nn as nn
 
 from data.tokenizer import CharTokenizer
 from generate import generate, generate_token_ids, sample_next_token
+from model.attention import KVCache
 
 
 class DummyModel(nn.Module):
@@ -14,8 +15,13 @@ class DummyModel(nn.Module):
         self.vocab_size = vocab_size
         self.config = SimpleNamespace(seq_len=seq_len, pad_token_id=pad_token_id)
 
-    def forward(self, x, targets=None, mask=None):
+    def new_caches(self):
+        return [KVCache()]
+
+    def forward(self, x, targets=None, mask=None, caches=None):
         batch_size, seq_len = x.shape
+        if caches:
+            caches[0].append(torch.zeros(1, 1, seq_len, 1), torch.zeros(1, 1, seq_len, 1))
         logits = torch.full((batch_size, seq_len, self.vocab_size), -10.0, device=x.device)
         ranking = torch.linspace(self.vocab_size, 1, self.vocab_size, device=x.device)
         logits[:, -1, :] = ranking

@@ -8,6 +8,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from .attention import KVCache
 from .config import TransformerConfig
 from .embedding import TransformerEmbedding
 from .norm import build_norm
@@ -53,6 +54,7 @@ class DecoderTransformer(nn.Module):
         mask: torch.Tensor | None = None,
         *,
         return_attentions: bool = False,
+        caches: list[KVCache] | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor | None] | tuple[
         torch.Tensor,
         torch.Tensor | None,
@@ -61,16 +63,18 @@ class DecoderTransformer(nn.Module):
         # without a mask, attention applies the causal one itself, which lets the fused kernel skip building it
         if mask is not None:
             mask = mask.to(x.device)
+        start_pos = len(caches[0]) if caches else 0
 
-        hidden = self.embedding(x)
+        hidden = self.embedding(x, start_pos)
         attentions: list[torch.Tensor] = []
 
-        for block in self.blocks:
+        for index, block in enumerate(self.blocks):
+            cache = caches[index] if caches else None
             if return_attentions:
-                hidden, attention_weights = block(hidden, mask, return_attention=True)
+                hidden, attention_weights = block(hidden, mask, return_attention=True, cache=cache)
                 attentions.append(attention_weights)
             else:
-                hidden = block(hidden, mask)
+                hidden = block(hidden, mask, cache=cache)
 
         hidden = self.ln_f(hidden)
         logits = self.head(hidden)
@@ -86,6 +90,10 @@ class DecoderTransformer(nn.Module):
         if return_attentions:
             return logits, loss, attentions
         return logits, loss
+
+    def new_caches(self) -> list[KVCache]:
+        """One empty key/value cache per layer, for generation."""
+        return [KVCache() for _ in self.blocks]
 
     def count_parameters(self) -> int:
         return sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad)
