@@ -66,7 +66,7 @@ def draw_results(theme: dict) -> plt.Figure:
     axes.set_xlim(0, max(scores) * 1.12)
     axes.set_xticks([])
     axes.tick_params(axis="y", colors=theme["text"], labelsize=11.5)
-    title(axes, theme, "Bits per character on the held-out plays", "Lower is better")
+    title(axes, theme, "Bits per character on held-out Shakespeare", "Lower is better")
     return figure
 
 
@@ -74,17 +74,28 @@ def draw_training(theme: dict) -> plt.Figure:
     """Validation score while training, against GPT-2 on the same text."""
     figure, axes = plt.subplots(figsize=(8.2, 4))
     style(axes, theme, grid="y")
-    offset = 0.0
-    for run, label in (("pretrain", "pretraining"), ("early_modern", "specialization")):
+    tokens, scores = [], []
+    for run in ("pretrain", "early_modern"):
+        offset = tokens[-1] if tokens else 0.0
         history = read(f"{run}/history.json")
-        tokens = [offset + row["tokens"] / 1e6 for row in history]
-        scores = [row["val_bpc"] for row in history]
-        axes.plot(tokens, scores, color=theme["ours"], linewidth=2, alpha=1 if run == "early_modern" else 0.75)
-        axes.text(tokens[-1], scores[-1] - 0.06, label, ha="right", va="top", color=theme["text"], fontsize=10)
-        offset = tokens[-1]
+        tokens += [offset + row["tokens"] / 1e6 for row in history]
+        scores += [row["val_bpc"] for row in history]
+        if run == "pretrain":
+            switch = tokens[-1]
+    right = tokens[-1] + 75
+    axes.plot(tokens, scores, color=theme["ours"], linewidth=2)
+    axes.vlines(switch, 1.2, 1.52, color=theme["muted"], linewidth=1, linestyle=(0, (3, 3)))
+    axes.text(switch - 8, 1.24, "pretraining", ha="right", color=theme["muted"], fontsize=10)
+    axes.text(switch + 8, 1.24, "specialization", ha="left", color=theme["muted"], fontsize=10)
+    # names sit where the curve is not: medium's under its line on the left, the others above theirs on the right
     for name, score in read("gpt2_baselines.json")["val"].items():
-        axes.axhline(score["bits_per_character"], color=theme["gpt2"], linewidth=1.2)
-        axes.text(offset * 0.02, score["bits_per_character"] + 0.02, GPT2_NAMES[name], color=theme["gpt2"], fontsize=10)
+        level = score["bits_per_character"]
+        axes.axhline(level, color=theme["gpt2"], linewidth=1.2)
+        if name == "gpt2-medium":
+            axes.text(right * 0.02, level - 0.025, GPT2_NAMES[name], va="top", color=theme["gpt2"], fontsize=10)
+        else:
+            axes.text(right - 6, level + 0.02, GPT2_NAMES[name], ha="right", color=theme["gpt2"], fontsize=10)
+    axes.set_xlim(0, right)
     axes.set_ylim(1.2, 2.8)
     axes.set_xlabel("Training tokens (millions)", color=theme["muted"], fontsize=11)
     title(axes, theme, "Validation score while training", "Bits per character on held-out Shakespeare, lower is better")
@@ -95,9 +106,9 @@ def draw_pipeline(theme: dict) -> plt.Figure:
     """Where the data comes from, and what happens to it."""
     meta = json.loads((ROOT / "data" / "corpus" / "tokens" / "meta.json").read_text(encoding="utf-8"))
     pretrain = read("pretrain/summary.json")
-    figure = plt.figure(figsize=(9.2, 2.9))
+    figure = plt.figure(figsize=(8.4, 2.9))
     axes = figure.add_axes((0, 0, 1, 1))
-    axes.set(xlim=(0, 9.2), ylim=(0, 2.9))
+    axes.set(xlim=(0, 8.4), ylim=(0, 2.9))
     axes.axis("off")
     width, height = 1.42, 0.86
 
@@ -121,14 +132,14 @@ def draw_pipeline(theme: dict) -> plt.Figure:
     )
     for row, (name, detail) in enumerate(sources):
         y = 2.35 - row * 0.92
-        box(0.85, y, name, detail, theme["ours"])
-        arrow((0.85 + width / 2, y), (2.55 - width / 2, 1.43), theme["ours"])
+        box(0.85, y, name, detail, theme["muted"])
+        arrow((0.85 + width / 2, y), (2.55 - width / 2, 1.43), theme["muted"])
     seen = pretrain["tokens_seen"] / 1e6
     steps = (
-        (2.55, "Cleaning", "duplicates and\nheld-out text removed", theme["ours"]),
+        (2.55, "Cleaning", "drops duplicates\nand leaked text", theme["ours"]),
         (4.2, "Tokenizer", "byte-level BPE\n16,388 tokens", theme["ours"]),
-        (5.85, "Pretraining", f"{pretrain['parameters'] / 1e6:.0f}M parameters\n{seen:.0f}M tokens", theme["gpt2"]),
-        (7.5, "Specialization", "Early Modern\nEnglish", theme["gpt2"]),
+        (5.85, "Pretraining", f"{pretrain['parameters'] / 1e6:.0f}M parameters\n{seen:.0f}M tokens", theme["ours"]),
+        (7.5, "Specialization", "Early Modern\nEnglish", theme["ours"]),
     )
     for (x, name, detail, color), following in zip(steps, steps[1:] + ((None,),)):
         box(x, 1.43, name, detail, color)
