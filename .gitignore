@@ -11,7 +11,8 @@ env/
 runs/
 checkpoints/
 data/corpus/
-scripts/
+# local scripts that predate the overhaul
+scripts/export_*.py
 
 dist/
 build/
