@@ -38,10 +38,14 @@ def split_shakespeare(text: str) -> dict[str, str]:
     return {"train": text[:train_end], "val": text[train_end:val_end], "test": text[val_end:]}
 
 
-def ngrams(text: str) -> set[int]:
-    """Every run of 13 consecutive words, hashed to save memory."""
+def ngrams(text: str) -> set[str]:
+    """Every run of 13 consecutive words.
+
+    The strings themselves are kept, not their hash(): python salts string hashes differently in
+    each process, so hashes from the main process never match those of the worker processes.
+    """
     words = re.findall(r"[a-z']+", text.lower())
-    return {hash(" ".join(words[i : i + NGRAM])) for i in range(len(words) - NGRAM + 1)}
+    return {" ".join(words[i : i + NGRAM]) for i in range(len(words) - NGRAM + 1)}
 
 
 def strip_gutenberg(text: str) -> str:
@@ -73,7 +77,7 @@ def is_boilerplate(paragraph: str) -> bool:
     return "gutenberg" in lowered or lowered.lstrip("[ ").startswith("transcriber")
 
 
-def early_modern(gutenberg_dir: Path, sources: Path, forbidden: set[int]) -> tuple[dict[str, str], dict]:
+def early_modern(gutenberg_dir: Path, sources: Path, forbidden: set[str]) -> tuple[dict[str, str], dict]:
     """One cleaned text per book, by gutenberg id."""
     books, report = {}, Counter()
     for line in sources.read_text(encoding="utf-8").splitlines()[1:]:
@@ -118,10 +122,10 @@ def web_documents(parquet_files: list[Path], report: Counter):
 
 # set in each worker process by _start_worker
 _tokenizer: ByteBPETokenizer | None = None
-_forbidden: set[int] = set()
+_forbidden: set[str] = set()
 
 
-def _start_worker(tokenizer_path: str, forbidden: set[int]) -> None:
+def _start_worker(tokenizer_path: str, forbidden: set[str]) -> None:
     global _tokenizer, _forbidden
     _tokenizer = ByteBPETokenizer.load(tokenizer_path)
     _forbidden = forbidden
@@ -170,7 +174,7 @@ def train_tokenizer(texts: list[str], vocab_size: int, workers: int) -> ByteBPET
     return tokenizer
 
 
-def web_sample(web_files: list[Path], forbidden: set[int], megabytes: int) -> list[str]:
+def web_sample(web_files: list[Path], forbidden: set[str], megabytes: int) -> list[str]:
     """The first web pages, up to the given size, grouped into chunks of 500 pages."""
     pages, size = [], 0
     for documents in web_documents(web_files, Counter()):
