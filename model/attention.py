@@ -9,6 +9,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .config import TransformerConfig
+from .rope import RotaryEmbedding
 
 
 class ScaledDotProductAttention(nn.Module):
@@ -58,6 +59,9 @@ class MultiHeadAttention(nn.Module):
         self.W_o = nn.Linear(config.d_model, config.d_model, bias=config.bias)
         self.attn = ScaledDotProductAttention(dropout=config.dropout)
         self.dropout = nn.Dropout(config.dropout)
+        self.rope = (
+            RotaryEmbedding(self.d_k, config.seq_len, config.rope_base) if config.positions == "rope" else None
+        )
         self.last_attention_weights: torch.Tensor | None = None
 
     def forward(
@@ -73,6 +77,8 @@ class MultiHeadAttention(nn.Module):
         q = self.W_q(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         k = self.W_k(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         v = self.W_v(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
+        if self.rope is not None:
+            q, k = self.rope(q), self.rope(k)
 
         attended, attention_weights = self.attn(q, k, v, mask)
         self.last_attention_weights = attention_weights.detach()
@@ -84,4 +90,3 @@ class MultiHeadAttention(nn.Module):
         if return_attention:
             return output, attention_weights
         return output
-

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 
 
 @dataclass
@@ -16,11 +16,16 @@ class TransformerConfig:
     dropout: float = 0.1
     bias: bool = False
     pad_token_id: int = 0
+    # the defaults rebuild the original gpt-2 style layers, so older checkpoints still load
+    norm: str = "layernorm"  # or "rmsnorm"
+    positions: str = "learned"  # or "rope"
+    ffn: str = "gelu"  # or "swiglu"
+    rope_base: float = 10000.0
 
     @classmethod
     def from_dict(cls, values: dict[str, object]) -> "TransformerConfig":
-        return cls(**values)
+        known = {field.name for field in fields(cls)}
+        return cls(**{key: value for key, value in values.items() if key in known})
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
-
