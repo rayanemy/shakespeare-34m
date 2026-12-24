@@ -1,8 +1,8 @@
-# Generative Transformers
+# Shakespeare-34M
 
 > A small language model I wrote and pretrained from scratch in PyTorch. It predicts Shakespeare better than every GPT-2 model.
 
-[![CI](https://github.com/rayanemy/generative-transformers/actions/workflows/ci.yml/badge.svg)](https://github.com/rayanemy/generative-transformers/actions/workflows/ci.yml)
+[![CI](https://github.com/rayanemy/shakespeare-34m/actions/workflows/ci.yml/badge.svg)](https://github.com/rayanemy/shakespeare-34m/actions/workflows/ci.yml)
 [![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -110,7 +110,7 @@ More samples, and the first version's for comparison, are in [`docs/sample_gener
 
 ## Quick Start
 
-The trained model is in the [latest release](https://github.com/rayanemy/generative-transformers/releases/latest). Put `early_modern_best.pt` in `checkpoints/`, then:
+The trained model is in the [latest release](https://github.com/rayanemy/shakespeare-34m/releases/latest). Put `early_modern_best.pt` in `checkpoints/`, then:
 
 ```bash
 pip install -r requirements.txt
@@ -136,7 +136,7 @@ python scripts/charts.py
 python scripts/attention_heatmap.py
 ```
 
-The [Makefile](Makefile) has a shortcut for each step. The first version's three models still train with `python train.py --config configs/small.yaml` (or medium, large), also in [Colab](https://colab.research.google.com/github/rayanemy/generative-transformers/blob/main/notebooks/train_colab.ipynb).
+The [Makefile](Makefile) has a shortcut for each step. The first version's three models still train with `python train.py --config configs/small.yaml` (or medium, large), also in [Colab](https://colab.research.google.com/github/rayanemy/shakespeare-34m/blob/main/notebooks/train_colab.ipynb).
 
 ## Where the Project Comes From
 
@@ -149,7 +149,7 @@ So I rebuilt the project to beat GPT-2 for real. I modernized the architecture, 
 ## Project Structure
 
 ```text
-generative-transformers/
+shakespeare-34m/
 |-- model/                        # transformer, attention and KV cache, RoPE, RMSNorm, SwiGLU
 |-- data/
 |   |-- download.py
